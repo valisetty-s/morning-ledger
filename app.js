@@ -3939,8 +3939,8 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     // 5. Gate 5: Book-to-Bill / Visibility (Max 5 pts, Default 5)
     inputs['garp-g5'] = "5";
 
-    // 6. Gate 6: P/E Multiple Score (Max 15 pts with Hyper-Growth Cushion)
-    let g6 = 8;
+    // 6. Gate 6: P/E Multiple Score (Max 15 pts with Growth Cushion)
+    let g6 = 4;
     if (pe != null && pe > 0) {
       if (pe < 25) g6 = 15;
       else if (pe < 35) g6 = 12;
@@ -3949,8 +3949,8 @@ function computeAutoGarpForStock(ticker, fundamentals) {
       else g6 = 0;
 
       const maxG = Math.max(earnGrowth != null ? earnGrowth : 0, revGrowth != null ? revGrowth : 0);
-      if (maxG >= 0.30 && g6 < 12) g6 = 12; // Hyper-growth valuation cushion
-      else if (maxG >= 0.20 && g6 < 8) g6 = 8;
+      // Only apply a modest cushion when P/E is in 50-70 range with strong growth; keep >70 at 0
+      if (pe >= 50 && pe < 70 && maxG >= 0.50 && g6 < 6) g6 = 6;
     }
     inputs['garp-g6'] = String(g6);
 
@@ -4101,12 +4101,12 @@ function getAuditPriorityRank(stockRow, newsResultsMap) {
   const rawFund = localStorage.getItem(`ml_fund_${cleanT}`);
   const cachedFund = getCachedFundamentals(cleanT);
 
-  // Tier 0: Uncached fundamentals (never cached or missing version/entry)
+  // Priority 1 (Rank 0): Uncached fundamentals (missing or expired)
   if (!rawFund || !cachedFund) {
     return 0;
   }
 
-  // Check if stock is Core Compounder, Top30, or high allocation value
+  // Priority 2 (Rank 1): Core Compounders, Top30, or high portfolio allocation weight
   const isCore = CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(ticker) || originalTier === 'Top30';
   const q = Number(qty) || 0;
   const avg = Number(avgPrice) || 0;
@@ -4114,12 +4114,11 @@ function getAuditPriorityRank(stockRow, newsResultsMap) {
   const ltp = cachedEntry && cachedEntry.quote && cachedEntry.quote.last_price != null ? cachedEntry.quote.last_price : avg;
   const positionVal = q > 0 ? q * ltp : 0;
 
-  // Tier 1: Core compounders / Top30 / meaningful position value
   if (isCore || positionVal >= 50000) {
     return 1;
   }
 
-  // Tier 2: Stale or older cached fundamentals (> 3 days old even if within 7-day window)
+  // Priority 3 (Rank 2): Older/stale cached fundamentals (> 3 days old)
   try {
     const parsed = JSON.parse(rawFund);
     const ageMs = parsed && parsed.ts ? (Date.now() - parsed.ts) : Infinity;
@@ -4129,7 +4128,7 @@ function getAuditPriorityRank(stockRow, newsResultsMap) {
     return 2;
   }
 
-  // Tier 3: Freshly cached non-core holdings
+  // Priority 4 (Rank 3): Freshly cached holdings
   return 3;
 }
 
