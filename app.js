@@ -3888,8 +3888,8 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     }
     inputs['garp-g3'] = String(g3);
 
-    // 4. Gate 4: Order Book QoQ (Max 5 pts, Default 5)
-    inputs['garp-g4'] = "5";
+    // 4. Gate 4: Order Book QoQ (Max 15 pts, Default 15)
+    inputs['garp-g4'] = "15";
 
     // 5. Gate 5: Book-to-Bill / Visibility (Max 5 pts, Default 5)
     inputs['garp-g5'] = "5";
@@ -3909,16 +3909,16 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     }
     inputs['garp-g6'] = String(g6);
 
-    // 7. Gate 7: PEG & Growth Valuation (Max 10 pts)
-    let g7 = 5;
+    // 7. Gate 7: PEG & Growth Valuation (Max 5 pts)
+    let g7 = 3;
     if (peg != null && peg > 0) {
-      if (peg <= 1.5) g7 = 10;
-      else if (peg <= 2.5) g7 = 5;
+      if (peg <= 1.5) g7 = 5;
+      else if (peg <= 2.5) g7 = 3;
       else g7 = 0;
     } else {
       const maxG = Math.max(earnGrowth != null ? earnGrowth : 0, revGrowth != null ? revGrowth : 0);
-      if (maxG >= 0.25) g7 = 10;
-      else if (maxG >= 0.12) g7 = 5;
+      if (maxG >= 0.25) g7 = 5;
+      else if (maxG >= 0.12) g7 = 3;
       else g7 = 0;
     }
     inputs['garp-g7'] = String(g7);
@@ -3955,15 +3955,15 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     }
     inputs['garp-g8'] = String(g8);
 
-    // 9. Gate 9: FII / DII Flow & Trend (Max 10 pts, derived from technical trend structure)
-    let g9 = 6;
+    // 9. Gate 9: FII / DII Flow & Trend (Max 5 pts, derived from technical trend structure)
+    let g9 = 3;
     const cachedStock = newsData && newsData.results
       ? newsData.results.find(r => r.ticker === ticker || getCleanTicker(r.ticker) === cleanT)
       : null;
     if (cachedStock && cachedStock.quote && cachedStock.quote.last_price != null) {
       const q = cachedStock.quote;
       if (q.dma_50 != null && q.dma_200 != null && q.last_price > q.dma_50 && q.last_price > q.dma_200) {
-        g9 = 10; // Accumulation and strong structural uptrend
+        g9 = 5; // Accumulation and strong structural uptrend
       } else if (q.dma_200 != null && q.last_price < q.dma_200) {
         g9 = 0;  // Broken trend / distribution
       }

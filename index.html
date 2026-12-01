@@ -2115,12 +2115,12 @@
   <!-- Moneycontrol Market-Open Sector/Stock Reaction Summary (2 lines, maintained all day) -->
   <div id="mc-market-open-summary" class="mc-open-strip" style="display: none;"></div>
 
+  <!-- Action Radar for Today (Open by default, minimizable) -->
+  <div id="action-radar-container" style="display: block;"></div>
+
   <!-- Portfolio Analysis Charts (Closed by default, toggle via 📊 Analysis Charts) -->
   <div id="portfolio-analytics-container" style="display: none;"></div>
   <div id="portfolio-drilldown-container" style="display: none; margin: 0 0 16px;"></div>
-
-<!-- Action Radar for Today (Open by default, minimizable) -->
-  <div id="action-radar-container" style="display: block;"></div>
 
   <!-- Compact Filter & Sort Rail (Line 1: Sort & Filters, Line 2: Trend Chips) -->
   <div class="controls-card">
@@ -2303,10 +2303,10 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
         </select>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label>4. Order Book QoQ (Max 5)</label>
+        <label>4. Order Book QoQ (Max 15)</label>
         <select id="garp-g4" class="garp-input ctrl-select">
-          <option value="5">Expanding (5 pts)</option>
-          <option value="3">Stagnant (3 pts)</option>
+          <option value="15">Expanding (15 pts)</option>
+          <option value="8">Stagnant (8 pts)</option>
           <option value="0">Depleting (0 pts)</option>
         </select>
       </div>
@@ -2329,10 +2329,10 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
         </select>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label>7. PEG &amp; Growth Valuation (Max 10)</label>
+        <label>7. PEG &amp; Growth Valuation (Max 5)</label>
         <select id="garp-g7" class="garp-input ctrl-select">
-          <option value="10">PEG ≤ 1.5 / High Value (10 pts)</option>
-          <option value="5">PEG 1.5–2.5 / Fair (5 pts)</option>
+          <option value="5">PEG ≤ 1.5 / High Value (5 pts)</option>
+          <option value="3">PEG 1.5–2.5 / Fair (3 pts)</option>
           <option value="0">PEG &gt; 2.5 / Expensive (0 pts)</option>
         </select>
       </div>
@@ -2346,10 +2346,10 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
         </select>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label>9. FII / DII Flow &amp; Trend (Max 10)</label>
+        <label>9. FII / DII Flow &amp; Trend (Max 5)</label>
         <select id="garp-g9" class="garp-input ctrl-select">
-          <option value="10">Accumulation / Above 50D &amp; 200D (10 pts)</option>
-          <option value="6">Neutral / Mixed Trend (6 pts)</option>
+          <option value="5">Accumulation / Above 50D &amp; 200D (5 pts)</option>
+          <option value="3">Neutral / Mixed Trend (3 pts)</option>
           <option value="0">Dumping / Below 200-DMA (0 pts)</option>
         </select>
       </div>
