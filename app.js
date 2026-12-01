@@ -2713,27 +2713,72 @@ function renderGlobalCues(cues, container) {
   </div>`;
 }
 
-const FUND_CACHE_VERSION = 2; // Bump to auto-invalidate old caches across desktop & mobile
+const FUND_CACHE_VERSION = 3; // Bump to auto-invalidate stale PE/fundamental caches
+
+const FUNDAMENTAL_SYMBOL_OVERRIDES = {
+  "VIKRAMTH": "530477"
+};
+
+function getFundamentalQuerySymbol(ticker) {
+  const clean = getCleanTicker(ticker).toUpperCase();
+  return FUNDAMENTAL_SYMBOL_OVERRIDES[clean] || clean;
+}
+
+function normalizeFundamentalsPayload(rawFund, quote = null) {
+  if (!rawFund || typeof rawFund !== "object") return null;
+  const f = { ...rawFund };
+
+  // Normalize trailing_pe from common alternative keys or compute from price / EPS if missing
+  let pe = f.trailing_pe != null ? Number(f.trailing_pe)
+    : (f.trailingPe != null ? Number(f.trailingPe)
+    : (f.stock_pe != null ? Number(f.stock_pe)
+    : (f.pe != null ? Number(f.pe) : null)));
+
+  if ((pe == null || Number.isNaN(pe) || pe <= 0) && f.trailingEps != null && Number(f.trailingEps) > 0) {
+    const ltp = quote && quote.last_price != null ? Number(quote.last_price)
+      : (f.current_price != null ? Number(f.current_price) : null);
+    if (ltp && ltp > 0) {
+      pe = ltp / Number(f.trailingEps);
+    }
+  }
+
+  if (pe != null && Number.isFinite(pe) && pe > 0) {
+    f.trailing_pe = Number(pe.toFixed(2));
+  } else {
+    f.trailing_pe = null;
+  }
+
+  return f;
+}
 
 function getCachedFundamentals(ticker) {
-  const raw = localStorage.getItem(`ml_fund_${ticker}`);
+  const clean = getCleanTicker(ticker);
+  const raw = localStorage.getItem(`ml_fund_${clean}`) || localStorage.getItem(`ml_fund_${ticker}`);
   if (!raw) return null;
   try {
     const cached = JSON.parse(raw);
-    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
-    if (!cached.ts || (Date.now() - cached.ts > SEVEN_DAYS)) return null;
+    const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+    if (!cached.ts || (Date.now() - cached.ts > THREE_DAYS)) return null;
     if (cached.v !== FUND_CACHE_VERSION) return null;
-    return cached.fundamentals;
+    const cachedStock = newsData && newsData.results
+      ? newsData.results.find(r => r.ticker === ticker || getCleanTicker(r.ticker) === clean)
+      : null;
+    return normalizeFundamentalsPayload(cached.fundamentals, cachedStock ? cachedStock.quote : null);
   } catch (e) {
     return null;
   }
 }
 
 function setCachedFundamentals(ticker, fundamentals) {
-  localStorage.setItem(`ml_fund_${ticker}`, JSON.stringify({
+  const clean = getCleanTicker(ticker);
+  const cachedStock = newsData && newsData.results
+    ? newsData.results.find(r => r.ticker === ticker || getCleanTicker(r.ticker) === clean)
+    : null;
+  const normalized = normalizeFundamentalsPayload(fundamentals, cachedStock ? cachedStock.quote : null);
+  localStorage.setItem(`ml_fund_${clean}`, JSON.stringify({
     v: FUND_CACHE_VERSION,
     ts: Date.now(),
-    fundamentals,
+    fundamentals: normalized,
   }));
 }
 
@@ -2785,7 +2830,7 @@ async function fetchAndShowAIBriefing(ticker, company, articles, targetPanelId, 
   let fundamentals = getCachedFundamentals(cleanTickerForFund);
   if (!fundamentals) {
     try {
-      const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(cleanTickerForFund)}`);
+      const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(cleanTickerForFund))}`);
       const data = await resp.json();
       if (data.status === 'success') {
         fundamentals = data.fundamentals;
@@ -3074,7 +3119,7 @@ async function fetchAndShowInlineFundamentals(ticker, targetId, btn) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
-    const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(ticker)}`, { signal: controller.signal });
+    const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(ticker))}`, { signal: controller.signal });
     clearTimeout(timer);
     const data = await resp.json();
 
@@ -3158,7 +3203,7 @@ async function fetchAndShowFundamentals(ticker) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
-    const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(cleanTicker)}`, { signal: controller.signal });
+    const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(cleanTicker))}`, { signal: controller.signal });
     clearTimeout(timer);
     const data = await resp.json();
 
@@ -4024,7 +4069,7 @@ async function runSingleStockGarpAutoAudit(ticker, btnEl = null) {
   let fundamentals = getCachedFundamentals(cleanT);
   if (!fundamentals && backendUrl) {
     try {
-      const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(cleanT)}`);
+      const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(cleanT))}&force=1`);
       const data = await resp.json();
       if (resp.ok && data.status === 'success' && data.fundamentals) {
         fundamentals = data.fundamentals;
@@ -4050,6 +4095,44 @@ async function runSingleStockGarpAutoAudit(ticker, btnEl = null) {
 
 let isBulkGarpRunning = false;
 
+function getAuditPriorityRank(stockRow, newsResultsMap) {
+  const [ticker, , originalTier, qty = 0, avgPrice = 0] = stockRow;
+  const cleanT = getCleanTicker(ticker);
+  const rawFund = localStorage.getItem(`ml_fund_${cleanT}`);
+  const cachedFund = getCachedFundamentals(cleanT);
+
+  // Tier 0: Uncached fundamentals (never cached or missing version/entry)
+  if (!rawFund || !cachedFund) {
+    return 0;
+  }
+
+  // Check if stock is Core Compounder, Top30, or high allocation value
+  const isCore = CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(ticker) || originalTier === 'Top30';
+  const q = Number(qty) || 0;
+  const avg = Number(avgPrice) || 0;
+  const cachedEntry = newsResultsMap ? newsResultsMap.get(ticker) || newsResultsMap.get(cleanT) : null;
+  const ltp = cachedEntry && cachedEntry.quote && cachedEntry.quote.last_price != null ? cachedEntry.quote.last_price : avg;
+  const positionVal = q > 0 ? q * ltp : 0;
+
+  // Tier 1: Core compounders / Top30 / meaningful position value
+  if (isCore || positionVal >= 50000) {
+    return 1;
+  }
+
+  // Tier 2: Stale or older cached fundamentals (> 3 days old even if within 7-day window)
+  try {
+    const parsed = JSON.parse(rawFund);
+    const ageMs = parsed && parsed.ts ? (Date.now() - parsed.ts) : Infinity;
+    const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+    if (ageMs > THREE_DAYS) return 2;
+  } catch (e) {
+    return 2;
+  }
+
+  // Tier 3: Freshly cached non-core holdings
+  return 3;
+}
+
 async function runBulkGarpAudit() {
   if (isBulkGarpRunning) return;
   const backendUrl = getBackendUrl();
@@ -4073,7 +4156,24 @@ async function runBulkGarpAudit() {
     btn.innerHTML = '<span>⏳ Auditing...</span>';
   }
 
-  const stocks = Store.getStocks();
+  const newsMap = new Map();
+  if (newsData && Array.isArray(newsData.results)) {
+    for (const r of newsData.results) {
+      newsMap.set(r.ticker, r);
+      newsMap.set(getCleanTicker(r.ticker), r);
+    }
+  }
+
+  // Order by audit priority: (0) uncached fundamentals -> (1) core/Top30/high-value -> (2) older cache -> (3) fresh cache
+  const stocks = [...Store.getStocks()].sort((a, b) => {
+    const rankA = getAuditPriorityRank(a, newsMap);
+    const rankB = getAuditPriorityRank(b, newsMap);
+    if (rankA !== rankB) return rankA - rankB;
+    const valA = (Number(a[3]) || 0) * ((newsMap.get(a[0]) && newsMap.get(a[0]).quote && newsMap.get(a[0]).quote.last_price) || Number(a[4]) || 0);
+    const valB = (Number(b[3]) || 0) * ((newsMap.get(b[0]) && newsMap.get(b[0]).quote && newsMap.get(b[0]).quote.last_price) || Number(b[4]) || 0);
+    return valB - valA;
+  });
+
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
 
   let failedCount = 0;
@@ -4103,7 +4203,8 @@ async function runBulkGarpAudit() {
     if (!fundamentals) {
       try {
         await new Promise(r => setTimeout(r, 2500)); // 2.5s pacing to avoid Yahoo rate limits
-        const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(cleanT)}`);
+        const querySym = cleanT === 'VIKRAMTH' ? '530477' : cleanT;
+        const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(querySym)}`);
         const data = await resp.json();
 
         if (resp.ok && data.status === 'success') {
@@ -4181,7 +4282,7 @@ document.addEventListener('click', (e) => {
       let fundamentals = null;
       if (backendUrl) {
         try {
-          const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(cleanT)}`);
+          const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(cleanT))}`);
           const data = await resp.json();
           if (resp.ok && data.status === 'success' && data.fundamentals) {
             fundamentals = data.fundamentals;
