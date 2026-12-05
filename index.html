@@ -2370,17 +2370,31 @@
 <main class="app-shell">
 
 
-  <!-- Main Workspace Tabs: Daily Ledger vs. Supabase Deep Analytics -->
+  <!-- Main Workspace Tabs: Daily Ledger, Action Radar, Analysis Charts, Supabase Lab -->
   <div class="main-view-tabs" role="tablist" aria-label="Workspace Views">
     <button type="button" class="view-tab-btn tab-daily active" id="tab-btn-daily" role="tab" aria-selected="true">📰 Daily Ledger</button>
-    <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Analytics Lab</button>
+    <button type="button" class="view-tab-btn tab-radar" id="tab-btn-radar" role="tab" aria-selected="false">🎯 Action Radar</button>
+    <button type="button" class="view-tab-btn tab-charts" id="tab-btn-charts" role="tab" aria-selected="false">📊 Analysis Charts</button>
+    <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Lab</button>
   </div>
 
+  <!-- Dedicated Action Radar Tab -->
+  <div id="action-radar-tab" class="radar-tab-shell" style="display: none;" role="tabpanel">
+    <div id="action-radar-container"></div>
+  </div>
+
+  <!-- Dedicated Analysis Charts Tab -->
+  <div id="analysis-charts-tab" class="charts-tab-shell" style="display: none;" role="tabpanel">
+    <div id="portfolio-analytics-container"></div>
+    <div id="portfolio-drilldown-container" style="display: none; margin: 0 0 16px;"></div>
+  </div>
+
+  <!-- Dedicated Supabase Analytics Lab Tab -->
   <div id="supabase-analytics-tab" class="sb-lab-shell" style="display: none;" role="tabpanel">
     <div class="sb-lab-header">
       <div class="sb-lab-title">
         <span>✦ Supabase Historical &amp; Quarterly Analytics</span>
-        <span class="sb-gold-pill">FY Quarters · Debt · Momentum</span>
+        <span class="sb-gold-pill">Core vs. Cyclical · FY Quarters</span>
       </div>
       <div class="sb-toolbar" style="margin-bottom:0;">
         <select id="sb-stock-select" class="sb-select" aria-label="Select stock for Supabase analysis">
@@ -2388,6 +2402,11 @@
         </select>
         <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
       </div>
+    </div>
+    <div class="sb-style-tabs" role="tablist" aria-label="Stock Classification Filter">
+      <button type="button" class="sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
+      <button type="button" class="sb-style-tab" data-sb-style="core" id="sb-style-core">👑 Core Compounders</button>
+      <button type="button" class="sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">⚡ Cyclical Stocks</button>
     </div>
     <div id="sb-analytics-body">
       <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
@@ -2430,12 +2449,7 @@
   <!-- Moneycontrol Market-Open Sector/Stock Reaction Summary (2 lines, maintained all day) -->
   <div id="mc-market-open-summary" class="mc-open-strip" style="display: none;"></div>
 
-  <!-- Action Radar for Today (Open by default, minimizable) -->
-  <div id="action-radar-container" style="display: block;"></div>
 
-  <!-- Portfolio Analysis Charts (Closed by default, toggle via 📊 Analysis Charts) -->
-  <div id="portfolio-analytics-container" style="display: none;"></div>
-  <div id="portfolio-drilldown-container" style="display: none; margin: 0 0 16px;"></div>
 
   <!-- Compact Filter & Sort Rail (Line 1: Sort & Filters, Line 2: Trend Chips) -->
   <div class="controls-card">

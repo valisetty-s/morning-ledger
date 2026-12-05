@@ -287,16 +287,7 @@ function init() {
   if (analyticsChip) {
     analyticsChip.classList.remove('active');
     analyticsChip.addEventListener('click', () => {
-      const isHidden = analyticsContainer.style.display === 'none';
-      if (!isHidden) {
-        analyticsContainer.style.display = 'none';
-        if (drilldownContainer) drilldownContainer.style.display = 'none';
-        analyticsChip.classList.remove('active');
-      } else {
-        analyticsContainer.style.display = 'block';
-        analyticsChip.classList.add('active');
-        renderPortfolioAnalytics();
-      }
+      setActiveWorkspaceTab('charts');
     });
   }
 
@@ -643,13 +634,24 @@ function init() {
   pullDailyGlobalCuesOnce();
 
   const tabDailyBtn = document.getElementById('tab-btn-daily');
+  const tabRadarBtn = document.getElementById('tab-btn-radar');
+  const tabChartsBtn = document.getElementById('tab-btn-charts');
   const tabSbBtn = document.getElementById('tab-btn-supabase');
   const sbStockSel = document.getElementById('sb-stock-select');
   const sbReloadBtn = document.getElementById('sb-reload-btn');
   if (tabDailyBtn) tabDailyBtn.addEventListener('click', () => setActiveWorkspaceTab('daily'));
+  if (tabRadarBtn) tabRadarBtn.addEventListener('click', () => setActiveWorkspaceTab('radar'));
+  if (tabChartsBtn) tabChartsBtn.addEventListener('click', () => setActiveWorkspaceTab('charts'));
   if (tabSbBtn) tabSbBtn.addEventListener('click', () => setActiveWorkspaceTab('supabase'));
   if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
   if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
+  document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentSbStyleFilter = btn.dataset.sbStyle || 'all';
+      document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => b.classList.toggle('active', b === btn));
+      renderSupabaseLabView(sbStockSel ? sbStockSel.value : '');
+    });
+  });
 
 
   if ('serviceWorker' in navigator) {
@@ -4470,19 +4472,50 @@ function updateLiveGarpScore() {
    ========================================================================== */
 let sbAnalyticsCache = null;
 
+let currentSbStyleFilter = 'all';
+
+function isStockCoreCompounder(ticker, fund = null, garpScore = null) {
+  const cleanT = getCleanTicker(ticker || '').toUpperCase();
+  if (CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(String(ticker || '').toUpperCase())) {
+    return true;
+  }
+  const f = fund || getCachedFundamentals(cleanT);
+  const cfo = f && f.cfo_to_ebitda != null ? Number(f.cfo_to_ebitda) : null;
+  const roce = f && f.roce != null ? Number(f.roce) * 100 : (f && f.return_on_equity != null ? Number(f.return_on_equity) * 100 : null);
+  const capexHeavy = Boolean(f && f.is_capex_heavy);
+  const sec = String(SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || '').toLowerCase();
+  const isSectorCyclical = sec.includes('commodity') || sec.includes('capital goods') || sec.includes('defense') || sec.includes('clean energy') || sec.includes('auto ancillary');
+
+  if (!isSectorCyclical && !capexHeavy && (cfo == null || cfo >= 0.65) && (roce == null || roce >= 18) && (garpScore == null || garpScore >= 72)) {
+    return true;
+  }
+  return false;
+}
+
+function getStockStyleBadgeHtml(isCore) {
+  return isCore
+    ? `<span class="sb-style-badge sb-badge-core">👑 Core Compounder</span>`
+    : `<span class="sb-style-badge sb-badge-cyclical">⚡ Cyclical Stock</span>`;
+}
+
 function setActiveWorkspaceTab(tabName) {
+  const activeTab = ['daily', 'radar', 'charts', 'supabase'].includes(tabName) ? tabName : 'daily';
   const dailyBtn = document.getElementById('tab-btn-daily');
+  const radarBtn = document.getElementById('tab-btn-radar');
+  const chartsBtn = document.getElementById('tab-btn-charts');
   const sbBtn = document.getElementById('tab-btn-supabase');
+
+  const radarTabEl = document.getElementById('action-radar-tab');
+  const chartsTabEl = document.getElementById('analysis-charts-tab');
   const sbTabEl = document.getElementById('supabase-analytics-tab');
+  const analyticsInnerEl = document.getElementById('portfolio-analytics-container');
+
   const dailyContainers = [
     document.querySelector('.sync-strip'),
     document.getElementById('garp-progress-wrap'),
     document.getElementById('global-cues-container'),
     document.getElementById('lookup-result'),
     document.getElementById('mc-market-open-summary'),
-    document.getElementById('action-radar-container'),
-    document.getElementById('portfolio-analytics-container'),
-    document.getElementById('portfolio-drilldown-container'),
     document.querySelector('.controls-card'),
     document.getElementById('filterHint'),
     document.getElementById('trendHint'),
@@ -4491,29 +4524,42 @@ function setActiveWorkspaceTab(tabName) {
     document.getElementById('content')
   ];
 
-  const isSupabase = tabName === 'supabase';
   if (dailyBtn) {
-    dailyBtn.classList.toggle('active', !isSupabase);
-    dailyBtn.setAttribute('aria-selected', String(!isSupabase));
+    dailyBtn.classList.toggle('active', activeTab === 'daily');
+    dailyBtn.setAttribute('aria-selected', String(activeTab === 'daily'));
+  }
+  if (radarBtn) {
+    radarBtn.classList.toggle('active', activeTab === 'radar');
+    radarBtn.setAttribute('aria-selected', String(activeTab === 'radar'));
+  }
+  if (chartsBtn) {
+    chartsBtn.classList.toggle('active', activeTab === 'charts');
+    chartsBtn.setAttribute('aria-selected', String(activeTab === 'charts'));
   }
   if (sbBtn) {
-    sbBtn.classList.toggle('active', isSupabase);
-    sbBtn.setAttribute('aria-selected', String(isSupabase));
+    sbBtn.classList.toggle('active', activeTab === 'supabase');
+    sbBtn.setAttribute('aria-selected', String(activeTab === 'supabase'));
   }
-  if (sbTabEl) {
-    sbTabEl.style.display = isSupabase ? 'block' : 'none';
-  }
+
+  if (radarTabEl) radarTabEl.style.display = activeTab === 'radar' ? 'block' : 'none';
+  if (chartsTabEl) chartsTabEl.style.display = activeTab === 'charts' ? 'block' : 'none';
+  if (sbTabEl) sbTabEl.style.display = activeTab === 'supabase' ? 'block' : 'none';
 
   dailyContainers.forEach(el => {
     if (!el) return;
-    if (el.id === 'portfolio-analytics-container' || el.id === 'portfolio-drilldown-container' || el.id === 'global-cues-container' || el.id === 'mc-market-open-summary' || el.id === 'garp-progress-wrap') {
-      if (isSupabase) el.style.display = 'none';
+    if (el.id === 'global-cues-container' || el.id === 'mc-market-open-summary' || el.id === 'garp-progress-wrap') {
+      if (activeTab !== 'daily') el.style.display = 'none';
       return;
     }
-    el.style.display = isSupabase ? 'none' : '';
+    el.style.display = activeTab === 'daily' ? '' : 'none';
   });
 
-  if (isSupabase) {
+  if (activeTab === 'radar') {
+    renderPortfolioAnalytics();
+  } else if (activeTab === 'charts') {
+    if (analyticsInnerEl) analyticsInnerEl.style.display = 'block';
+    renderPortfolioAnalytics();
+  } else if (activeTab === 'supabase') {
     loadAndRenderSupabaseLab(false);
   }
 }
@@ -4744,8 +4790,24 @@ function renderSupabaseLabView(selectedTicker) {
     return;
   }
 
-  // Portfolio-wide Supabase Overview when no single ticker is selected
-  const allSnaps = Array.from(latestSnapByTicker.values());
+  // Portfolio-wide Supabase Overview when no single ticker is selected (filtered by Core vs Cyclical tab)
+  const rawAllSnaps = Array.from(latestSnapByTicker.values()).map(s => {
+    const f = fundMap.get(s.ticker) || null;
+    const isCore = isStockCoreCompounder(s.ticker, f, s.garp_score);
+    return { ...s, isCore };
+  });
+  const coreCount = rawAllSnaps.filter(s => s.isCore).length;
+  const cyclicalCount = rawAllSnaps.length - coreCount;
+
+  const allSnaps = rawAllSnaps.filter(s => {
+    if (currentSbStyleFilter === 'core') return s.isCore;
+    if (currentSbStyleFilter === 'cyclical') return !s.isCore;
+    return true;
+  });
+  const allowedTickers = new Set(allSnaps.map(s => s.ticker));
+  const filteredQuarters = currentSbStyleFilter === 'all'
+    ? quarters
+    : quarters.filter(q => allowedTickers.has(String(q.ticker || '').toUpperCase()));
   const topGarpBars = [...allSnaps]
     .filter(s => s.garp_score != null)
     .sort((a, b) => Number(b.garp_score) - Number(a.garp_score))
@@ -4760,7 +4822,7 @@ function renderSupabaseLabView(selectedTicker) {
 
   // Latest quarter YoY PAT growth across stocks
   const latestPatByTicker = new Map();
-  quarters.forEach(q => {
+  filteredQuarters.forEach(q => {
     const sym = String(q.ticker || '').toUpperCase();
     if (!sym || q.pat_growth_yoy == null) return;
     if (!latestPatByTicker.has(sym)) {
@@ -4785,19 +4847,33 @@ function renderSupabaseLabView(selectedTicker) {
     `<strong>Capital Intensity vs. Compounding:</strong> Compare high-GARP compounders against asset-heavy/capex-intensive holdings to spot cyclical peak margins early.`
   ];
 
+  const styleLeaderboardRowsHtml = allSnaps.length
+    ? allSnaps
+        .sort((a, b) => (Number(b.garp_score || 0) - Number(a.garp_score || 0)) || String(a.ticker).localeCompare(String(b.ticker)))
+        .map(s => `
+          <tr>
+            <td><strong>${escapeHtml(s.ticker)}</strong></td>
+            <td>${getStockStyleBadgeHtml(s.isCore)}</td>
+            <td>${s.ltp != null ? `₹${Number(s.ltp).toFixed(2)}` : '—'}</td>
+            <td>${s.garp_score != null ? `${s.garp_score}` : '—'}</td>
+            <td>${s.dist_200d_pct != null ? `${Number(s.dist_200d_pct) > 0 ? '+' : ''}${Number(s.dist_200d_pct).toFixed(1)}%` : '—'}</td>
+          </tr>
+        `).join('')
+    : `<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
+
   bodyEl.innerHTML = `
     <div class="sb-kpi-grid">
       <div class="sb-kpi-box gold-accent">
-        <div class="sb-kpi-lbl">Tracked Stocks</div>
-        <div class="sb-kpi-val">${allSnaps.length}</div>
+        <div class="sb-kpi-lbl">Core Compounders</div>
+        <div class="sb-kpi-val">${coreCount}</div>
       </div>
       <div class="sb-kpi-box">
-        <div class="sb-kpi-lbl">Daily Snapshots</div>
-        <div class="sb-kpi-val">${snapshots.length}</div>
+        <div class="sb-kpi-lbl">Cyclical Stocks</div>
+        <div class="sb-kpi-val">${cyclicalCount}</div>
       </div>
       <div class="sb-kpi-box gold-accent">
-        <div class="sb-kpi-lbl">Quarterly Rows</div>
-        <div class="sb-kpi-val">${quarters.length}</div>
+        <div class="sb-kpi-lbl">Shown / Quarterly Rows</div>
+        <div class="sb-kpi-val">${allSnaps.length} / ${filteredQuarters.length}</div>
       </div>
       <div class="sb-kpi-box">
         <div class="sb-kpi-lbl">Above 200-DMA</div>
@@ -4827,6 +4903,21 @@ function renderSupabaseLabView(selectedTicker) {
         <div class="sb-chart-title"><span>200-DMA Trend Breadth</span><span class="sb-chart-sub">Stocks Count</span></div>
         ${renderBarRows(dist200Bars, Math.max(1, above200Count, below200Count), 'sb-bar-fill-lilac', '')}
       </div>
+    </div>
+
+    <div class="sb-table-wrap">
+      <table class="sb-table">
+        <thead>
+          <tr>
+            <th>Stock</th>
+            <th>Style Classification</th>
+            <th>Latest LTP</th>
+            <th>GARP</th>
+            <th>Vs 200-DMA</th>
+          </tr>
+        </thead>
+        <tbody>${styleLeaderboardRowsHtml}</tbody>
+      </table>
     </div>
   `;
 }
