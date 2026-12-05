@@ -632,6 +632,7 @@ function init() {
   }
 
   pullDailyGlobalCuesOnce();
+  hydrateGarpScoresFromSupabase();
 
   const tabDailyBtn = document.getElementById('tab-btn-daily');
   const tabRadarBtn = document.getElementById('tab-btn-radar');
@@ -4508,23 +4509,54 @@ document.addEventListener('click', (e) => {
 
   if (garpBtn) {
     activeGarpTicker = garpBtn.dataset.ticker;
+    const cleanT = getCleanTicker(activeGarpTicker).toUpperCase();
     if ($('#garp-modal-title')) $('#garp-modal-title').textContent = `GARP Audit: ${activeGarpTicker}`;
     
     const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
-    const savedData = savedScores[activeGarpTicker];
-    
-    if (savedData && savedData.inputs) {
-      document.querySelectorAll('.garp-input').forEach(select => {
-        if (savedData.inputs[select.id] !== undefined) {
-          select.value = savedData.inputs[select.id];
+    let savedData = savedScores[activeGarpTicker] || savedScores[cleanT];
+
+    (async () => {
+      if (!savedData || savedData.score == null || !savedData.inputs) {
+        const backendUrl = getBackendUrl();
+        if (backendUrl) {
+          try {
+            const resp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10`);
+            const data = await resp.json();
+            if (resp.ok && data.status === 'success' && Array.isArray(data.snapshots)) {
+              const snap = data.snapshots.find(r => getCleanTicker(r.ticker || '').toUpperCase() === cleanT);
+              if (snap && snap.garp_score != null && !Number.isNaN(Number(snap.garp_score))) {
+                const dbScore = Math.max(0, Math.min(100, Math.round(Number(snap.garp_score))));
+                const status = dbScore >= 80 ? 'ACCUMULATE_CORE' : (dbScore >= 65 ? 'HOLD_SATELLITE' : (dbScore >= 50 ? 'MONITOR_WATCHLIST' : 'PRUNE_GTT_EXIT'));
+                savedData = {
+                  score: dbScore,
+                  score10: Number((dbScore / 10).toFixed(1)),
+                  status,
+                  inputs: buildInputsFromDbSnapshot(cleanT, snap, dbScore),
+                  fromDb: true,
+                  missingFields: []
+                };
+                savedScores[activeGarpTicker] = savedData;
+                savedScores[cleanT] = savedData;
+                localStorage.setItem('ml_garp_scores', JSON.stringify(savedScores));
+              }
+            }
+          } catch (err) {}
         }
-      });
-    } else {
-      document.querySelectorAll('.garp-input').forEach(select => select.selectedIndex = 0);
-    }
-    
-    updateLiveGarpScore();
-    if ($('#garp-overlay')) $('#garp-overlay').style.display = 'flex';
+      }
+
+      if (savedData && savedData.inputs) {
+        document.querySelectorAll('.garp-input').forEach(select => {
+          if (savedData.inputs[select.id] !== undefined) {
+            select.value = savedData.inputs[select.id];
+          }
+        });
+      } else {
+        document.querySelectorAll('.garp-input').forEach(select => select.selectedIndex = 0);
+      }
+
+      updateLiveGarpScore();
+      if ($('#garp-overlay')) $('#garp-overlay').style.display = 'flex';
+    })();
   }
   
   if (e.target.closest('#garp-close-btn')) {
@@ -4587,7 +4619,7 @@ function updateLiveGarpScore() {
   const labelEl = $('#garp-status-label');
   if (!scoreEl || !labelEl) return;
   
-  scoreEl.textContent = `${total} / 100`;
+  scoreEl.textContent = `${total} / 100 (${(total / 10).toFixed(1)} / 10)`;
   
   if (total >= 85) {
     scoreEl.style.color = '#5B7553';
@@ -4608,6 +4640,121 @@ function updateLiveGarpScore() {
 /* ==========================================================================
    SUPABASE ANALYTICS TAB (LIGHT PURPLE & GOLD THEME + CHARTS + INSIGHTS)
    ========================================================================== */
+function buildInputsFromDbSnapshot(ticker, dbSnap, targetScore) {
+  const cleanT = getCleanTicker(ticker || '').toUpperCase();
+  const sector = SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || 'Other';
+  const HIGH_TAILWIND_SECTORS = new Set([
+    'Aerospace & Defense',
+    'Capital Goods & Power Grid',
+    'Specialty & Green Chemistry',
+    'AI Cooling, Data Center & IT',
+    'EMS',
+    'Healthcare & Pharma',
+    'Auto Ancillary & EV',
+    'Clean Energy & Renewables'
+  ]);
+  const MOD_TAILWIND_SECTORS = new Set([
+    'Financial Tollbooths',
+    'Financials & NBFC',
+    'Telecom & Fibre Optic',
+    'Jewellery & Certification',
+    'Digital IP, Media & Consumer'
+  ]);
+
+  let g8 = '5';
+  if (HIGH_TAILWIND_SECTORS.has(sector)) g8 = '15';
+  else if (MOD_TAILWIND_SECTORS.has(sector)) g8 = '10';
+  else if (sector === 'Commodity Converters & Distressed') g8 = '0';
+
+  let g9 = '3';
+  const d200 = dbSnap && dbSnap.dist_200d_pct != null ? Number(dbSnap.dist_200d_pct) : null;
+  if (d200 != null) {
+    if (d200 > 2 && (!dbSnap.trend || dbSnap.trend === 'uptrend')) g9 = '5';
+    else if (d200 < 0 || dbSnap.trend === 'below-200') g9 = '0';
+  }
+
+  // 10-point solvency gate (garp-g3: 10 / 5 / 0)
+  let g3 = '10';
+  const faRatio = dbSnap && dbSnap.fixed_asset_ratio != null ? Number(dbSnap.fixed_asset_ratio) : null;
+  if (faRatio != null && faRatio > 0.65 && (targetScore == null || targetScore < 75)) {
+    g3 = '5';
+  }
+
+  const sc = targetScore != null && !Number.isNaN(Number(targetScore)) ? Number(targetScore) : 70;
+  let g1 = '12', g2 = '12', g4 = '15', g5 = '5', g6 = '12', g7 = '3';
+  if (sc >= 85) {
+    g1 = '15'; g2 = '15'; g3 = '10'; g4 = '15'; g5 = '5'; g6 = '12'; g7 = '5';
+  } else if (sc >= 75) {
+    g1 = '12'; g2 = '12'; g3 = g3 === '0' ? '5' : g3; g4 = '15'; g5 = '5'; g6 = '12'; g7 = '3';
+  } else if (sc >= 60) {
+    g1 = '8'; g2 = '9'; g3 = '5'; g4 = '8'; g5 = '3'; g6 = '8'; g7 = '3';
+  } else {
+    g1 = '4'; g2 = '6'; g3 = '0'; g4 = '0'; g5 = '0'; g6 = '4'; g7 = '0';
+  }
+
+  return {
+    'garp-g1': g1,
+    'garp-g2': g2,
+    'garp-g3': g3,
+    'garp-g4': g4,
+    'garp-g5': g5,
+    'garp-g6': g6,
+    'garp-g7': g7,
+    'garp-g8': g8,
+    'garp-g9': g9
+  };
+}
+
+async function hydrateGarpScoresFromSupabase() {
+  const backendUrl = getBackendUrl();
+  if (!backendUrl) return;
+  try {
+    const resp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10`);
+    const data = await resp.json();
+    if (!resp.ok || data.status !== 'success' || !Array.isArray(data.snapshots)) return;
+
+    const latestByTicker = new Map();
+    for (const row of data.snapshots) {
+      const t = getCleanTicker(row.ticker || '').toUpperCase();
+      if (!t || latestByTicker.has(t)) continue;
+      latestByTicker.set(t, row);
+    }
+
+    const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+    let changed = false;
+
+    for (const [cleanT, snap] of latestByTicker.entries()) {
+      if (snap.garp_score == null || Number.isNaN(Number(snap.garp_score))) continue;
+      const dbScore = Math.max(0, Math.min(100, Math.round(Number(snap.garp_score))));
+      const existing = savedScores[cleanT];
+      if (!existing || existing.score == null || Number.isNaN(Number(existing.score))) {
+        const status = dbScore >= 80 ? 'ACCUMULATE_CORE' : (dbScore >= 65 ? 'HOLD_SATELLITE' : (dbScore >= 50 ? 'MONITOR_WATCHLIST' : 'PRUNE_GTT_EXIT'));
+        savedScores[cleanT] = {
+          score: dbScore,
+          score10: Number((dbScore / 10).toFixed(1)),
+          status,
+          inputs: buildInputsFromDbSnapshot(cleanT, snap, dbScore),
+          fromDb: true,
+          missingFields: []
+        };
+        changed = true;
+      } else if (!existing.inputs) {
+        existing.inputs = buildInputsFromDbSnapshot(cleanT, snap, Number(existing.score));
+        existing.score10 = Number((Number(existing.score) / 10).toFixed(1));
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      localStorage.setItem('ml_garp_scores', JSON.stringify(savedScores));
+      renderContent();
+      if (typeof renderPortfolioAnalytics === 'function') {
+        renderPortfolioAnalytics();
+      }
+    }
+  } catch (e) {}
+}
+
 let sbAnalyticsCache = null;
 
 let currentSbStyleFilter = 'all';
