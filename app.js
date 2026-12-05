@@ -1168,6 +1168,18 @@ function renderPortfolioAnalytics() {
     ];
 
   } else if (currentAnalyticsMode === 'mcap') {
+    const parseMcapCrFromObj = (obj) => {
+      if (!obj || typeof obj !== 'object') return null;
+      const rawCap = obj.market_cap_cr != null ? obj.market_cap_cr
+        : (obj.marketCapCr != null ? obj.marketCapCr
+        : (obj.marketCap_cr != null ? obj.marketCap_cr
+        : (obj.mcap_cr != null ? obj.mcap_cr
+        : (obj.market_cap != null ? (Number(obj.market_cap) > 1e6 ? Number(obj.market_cap) / 1e7 : Number(obj.market_cap))
+        : (obj.marketCap != null ? (Number(obj.marketCap) > 1e6 ? Number(obj.marketCap) / 1e7 : Number(obj.marketCap)) : null)))));
+      const num = Number(rawCap);
+      return (rawCap != null && Number.isFinite(num) && num > 0) ? num : null;
+    };
+
     const getStockMcapCr = (item) => {
       const clean = getCleanTicker(item.ticker).toUpperCase();
       let fundObj = null;
@@ -1175,15 +1187,15 @@ function renderPortfolioAnalytics() {
         const rawF = localStorage.getItem(`ml_fund_${clean}`) || localStorage.getItem(`ml_fund_${item.ticker}`);
         if (rawF) fundObj = JSON.parse(rawF).fundamentals;
       } catch (e) {}
-      if (fundObj) {
-        const rawCap = fundObj.market_cap_cr != null ? fundObj.market_cap_cr
-          : (fundObj.marketCapCr != null ? fundObj.marketCapCr
-          : (fundObj.market_cap != null ? (Number(fundObj.market_cap) > 1e7 ? Number(fundObj.market_cap) / 1e7 : Number(fundObj.market_cap))
-          : (fundObj.marketCap != null ? (Number(fundObj.marketCap) > 1e7 ? Number(fundObj.marketCap) / 1e7 : Number(fundObj.marketCap)) : null)));
-        if (rawCap != null && Number.isFinite(Number(rawCap)) && Number(rawCap) > 0) {
-          return Number(rawCap);
-        }
-      }
+      const fromFund = parseMcapCrFromObj(fundObj);
+      if (fromFund != null) return fromFund;
+
+      const cachedEntry = newsData && Array.isArray(newsData.results)
+        ? newsData.results.find(r => getCleanTicker(r.ticker).toUpperCase() === clean)
+        : null;
+      const fromQuote = cachedEntry && cachedEntry.quote ? parseMcapCrFromObj(cachedEntry.quote) : null;
+      if (fromQuote != null) return fromQuote;
+
       return null;
     };
 
@@ -1430,7 +1442,43 @@ function renderPortfolioAnalytics() {
   bindMode('btn-chart-top20losers', 'top20losers');
   bindMode('btn-chart-sub12', 'sub12');
   bindMode('btn-chart-super18', 'super18');
-  bindMode('btn-chart-mcap', 'mcap');
+  const btnMcap = document.getElementById('btn-chart-mcap');
+  if (btnMcap) {
+    btnMcap.addEventListener('click', async () => {
+      currentAnalyticsMode = 'mcap';
+      selectedSliceKey = null;
+      renderPortfolioAnalytics();
+      if (drilldownContainer) drilldownContainer.style.display = 'none';
+      const backendUrl = getBackendUrl();
+      if (!backendUrl) return;
+      const missingItems = enriched.filter(it => {
+        const clean = getCleanTicker(it.ticker).toUpperCase();
+        try {
+          const rawF = localStorage.getItem(`ml_fund_${clean}`) || localStorage.getItem(`ml_fund_${it.ticker}`);
+          const fObj = rawF ? JSON.parse(rawF).fundamentals : null;
+          const capVal = fObj && (fObj.market_cap_cr || fObj.marketCapCr || fObj.market_cap || fObj.marketCap);
+          return !(capVal != null && Number(capVal) > 0);
+        } catch (e) { return true; }
+      });
+      if (!missingItems.length) return;
+      for (let i = 0; i < missingItems.length; i += 6) {
+        const chunk = missingItems.slice(i, i + 6);
+        await Promise.all(chunk.map(async (it) => {
+          const clean = getCleanTicker(it.ticker).toUpperCase();
+          try {
+            const resp = await fetch(`${backendUrl}/api/fundamentals?symbol=${encodeURIComponent(getFundamentalQuerySymbol(clean))}`);
+            const data = await resp.json();
+            if (resp.ok && data.status === 'success' && data.fundamentals) {
+              setCachedFundamentals(clean, data.fundamentals);
+            }
+          } catch (err) {}
+        }));
+        if (currentAnalyticsMode === 'mcap') {
+          renderPortfolioAnalytics();
+        }
+      }
+    });
+  }
 
   const handleSliceClick = (key) => {
     const foundSlice = slices.find(s => s.key === key);
@@ -5031,53 +5079,76 @@ function renderSupabaseLabView(selectedTicker) {
     const latestSnap = latestSnapByTicker.get(t) || {};
     const localFund = fundMap.get(t) || {};
 
-    // Indian Financial Year mapping from quarter_period (e.g. Q1 FY26, Jun 2025, Mar 2026, Q4 26)
+    // Strict Indian Financial Year (Apr–Mar) mapper for quarter_period strings
     const inferIndianFy = (periodStr) => {
-      const s = String(periodStr || '').toUpperCase().trim();
-      if (!s) return 'FY26';
-      const fyExplicit = s.match(/FY\s*20?(\d{2})(?:[-/]\d{2,4})?/);
-      if (fyExplicit) {
-        return 'FY' + fyExplicit[1];
+      const raw = String(periodStr || '').trim();
+      if (!raw) return null;
+      const s = raw.toUpperCase();
+
+      // 1. Explicit FY tag: e.g. FY25, FY26, FY27, FY2026, FY25-26, FY 2025-26
+      const fyRange = s.match(/FY\s*(?:20)?(\d{2})\s*[-/]\s*(?:20)?(\d{2})/);
+      if (fyRange) {
+        return 'FY' + fyRange[2];
       }
-      const qYr = s.match(/Q([1-4])\D{0,4}(20\d{2}|\d{2})/);
+      const fySingle = s.match(/FY\s*(?:20)?(\d{2})\b/);
+      if (fySingle) {
+        return 'FY' + fySingle[1];
+      }
+
+      // 2. Quarter + Year: e.g. Q1 25, Q2 FY26, Q4 2026, 2025 Q3
+      const qYr = s.match(/Q([1-4])\D{0,5}(20\d{2}|\d{2})/);
       if (qYr) {
         const qNum = Number(qYr[1]);
         const yrNum = qYr[2].length === 2 ? Number('20' + qYr[2]) : Number(qYr[2]);
-        // Indian FY runs Apr–Mar: Q1=Apr-Jun (ends next calendar yr), Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar (ends same calendar yr)
+        // Indian FY ends in March: Q1 (Apr-Jun) & Q2 (Jul-Sep) & Q3 (Oct-Dec) belong to FY ending next calendar year;
+        // Q4 (Jan-Mar) belongs to FY ending in the same calendar year.
         const fyEndYear = qNum === 4 ? yrNum : yrNum + 1;
         return 'FY' + String(fyEndYear).slice(-2);
       }
-      const monYr = s.match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s*[-/]?\s*(20\d{2}|\d{2})/);
+
+      // 3. Month + Year (including ISO YYYY-MM-DD): e.g. Jun 2025, Mar 2026, 2025-09-30
+      const isoDate = s.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])(?:[-/]\d{2})?\b/);
+      if (isoDate) {
+        const yrNum = Number(isoDate[1]);
+        const monNum = Number(isoDate[2]);
+        const fyEndYear = monNum <= 3 ? yrNum : yrNum + 1;
+        return 'FY' + String(fyEndYear).slice(-2);
+      }
+
+      const monYr = s.match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*[\s\-_/]*(20\d{2}|\d{2})/);
       if (monYr) {
         const mon = monYr[1];
         const yrNum = monYr[2].length === 2 ? Number('20' + monYr[2]) : Number(monYr[2]);
         const fyEndYear = ['JAN', 'FEB', 'MAR'].includes(mon) ? yrNum : yrNum + 1;
         return 'FY' + String(fyEndYear).slice(-2);
       }
+
+      // 4. Bare 4-digit year fallback
       const yr4 = s.match(/\b(20\d{2})\b/);
       if (yr4) {
         return 'FY' + yr4[1].slice(-2);
       }
-      return 'FY26';
+
+      return null;
     };
 
+    const fyRadioList = ['FY25', 'FY26', 'FY27'];
     const presentFysSet = new Set();
-    stockQuartersAll.forEach(q => {
-      const fyCode = inferIndianFy(q.quarter_period);
-      if (fyCode) presentFysSet.add(fyCode);
+    const mappedQuarters = stockQuartersAll.map(q => {
+      const fyTag = inferIndianFy(q.quarter_period);
+      if (fyTag && fyRadioList.includes(fyTag)) {
+        presentFysSet.add(fyTag);
+      }
+      return { ...q, _fyTag: fyTag };
     });
 
-    // Always offer FY25, FY26, FY27 radio options for individual stock selection
-    const fyRadioList = ['FY25', 'FY26', 'FY27'];
-
-    // Default to latest FY present in stock's quarters (or FY26 if none)
-    const presentSorted = Array.from(presentFysSet).sort();
-    if (!currentSbFyFilter || currentSbFyFilter === 'last2' || currentSbFyFilter === 'all' || !fyRadioList.includes(currentSbFyFilter)) {
-      const latestPresent = presentSorted.length > 0 ? presentSorted[presentSorted.length - 1] : 'FY26';
-      currentSbFyFilter = fyRadioList.includes(latestPresent) ? latestPresent : 'FY26';
+    if (!currentSbFyFilter || !fyRadioList.includes(currentSbFyFilter)) {
+      const presentSorted = Array.from(presentFysSet).sort();
+      currentSbFyFilter = presentSorted.length > 0 ? presentSorted[presentSorted.length - 1] : 'FY26';
     }
 
-    const visibleQuarters = stockQuartersAll.filter(q => inferIndianFy(q.quarter_period) === currentSbFyFilter);
+    // Strict filter: ONLY quarters whose parsed Indian FY matches currentSbFyFilter
+    const visibleQuarters = mappedQuarters.filter(q => q._fyTag === currentSbFyFilter);
 
     const debtPct = latestSnap.fixed_asset_ratio != null
       ? Number((Number(latestSnap.fixed_asset_ratio) * 100).toFixed(1))
@@ -5144,11 +5215,11 @@ function renderSupabaseLabView(selectedTicker) {
     const maxDebtDec = Math.max(0.5, ...debtBarItems.map(x => Math.abs(x.value)));
 
     const fyRadioOptions = fyRadioList.map(fy => {
-      const hasData = presentFysSet.has(fy);
+      const cnt = mappedQuarters.filter(q => q._fyTag === fy).length;
       return `
-        <label class="sb-fy-radio-pill ${currentSbFyFilter === fy ? 'active' : ''}" title="${hasData ? `${fy} quarters available` : `No ${fy} quarters stored yet`}">
+        <label class="sb-fy-radio-pill ${currentSbFyFilter === fy ? 'active' : ''}" title="${fy}: ${cnt} quarter(s)">
           <input type="radio" name="sb-fy-radio" value="${escapeHtml(fy)}" ${currentSbFyFilter === fy ? 'checked' : ''}>
-          <span>${escapeHtml(fy)}</span>
+          <span>${escapeHtml(fy)} (${cnt})</span>
         </label>
       `;
     }).join('');
@@ -5241,15 +5312,15 @@ function renderSupabaseLabView(selectedTicker) {
 
       <div class="sb-charts-grid">
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>PAT Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)}</span></div>
+          <div class="sb-chart-title"><span>PAT Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)} Only</span></div>
           ${renderVerticalBarChart(patBarItems, maxPat, 'sb-vbar-fill-gold', '%')}
         </div>
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Revenue Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)}</span></div>
+          <div class="sb-chart-title"><span>Revenue Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)} Only</span></div>
           ${renderVerticalBarChart(revBarItems, maxRev, 'sb-vbar-fill-lilac', '%')}
         </div>
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>OPM % Trajectory</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)}</span></div>
+          <div class="sb-chart-title"><span>OPM % Trajectory</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)} Only</span></div>
           ${renderVerticalBarChart(opmBarItems, maxOpm, 'sb-vbar-fill-gold', '%')}
         </div>
         <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
