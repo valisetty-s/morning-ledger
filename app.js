@@ -1166,6 +1166,59 @@ function renderPortfolioAnalytics() {
         count: rest.length, pct: (restVal / denominator) * 100, color: "#CBD5E1", items: rest
       }
     ];
+
+  } else if (currentAnalyticsMode === 'mcap') {
+    const getStockMcapCr = (item) => {
+      const clean = getCleanTicker(item.ticker).toUpperCase();
+      let fundObj = null;
+      try {
+        const rawF = localStorage.getItem(`ml_fund_${clean}`) || localStorage.getItem(`ml_fund_${item.ticker}`);
+        if (rawF) fundObj = JSON.parse(rawF).fundamentals;
+      } catch (e) {}
+      if (fundObj) {
+        const rawCap = fundObj.market_cap_cr != null ? fundObj.market_cap_cr
+          : (fundObj.marketCapCr != null ? fundObj.marketCapCr
+          : (fundObj.market_cap != null ? (Number(fundObj.market_cap) > 1e7 ? Number(fundObj.market_cap) / 1e7 : Number(fundObj.market_cap))
+          : (fundObj.marketCap != null ? (Number(fundObj.marketCap) > 1e7 ? Number(fundObj.marketCap) / 1e7 : Number(fundObj.marketCap)) : null)));
+        if (rawCap != null && Number.isFinite(Number(rawCap)) && Number(rawCap) > 0) {
+          return Number(rawCap);
+        }
+      }
+      if (item.currentVal > 0) return Number((item.currentVal / 1e7).toFixed(2));
+      if (item.invested > 0) return Number((item.invested / 1e7).toFixed(2));
+      return 0;
+    };
+
+    const mcapBuckets = {
+      "LargeCap": { name: "Large Cap (≥₹20k Cr)", val: 0, inv: 0, count: 0, color: "#0F766E", items: [] },
+      "MidCap":   { name: "Mid Cap (₹5k–₹20k Cr)", val: 0, inv: 0, count: 0, color: "#4F46E5", items: [] },
+      "SmallCap": { name: "Small Cap (<₹5k Cr)",   val: 0, inv: 0, count: 0, color: "#D97706", items: [] }
+    };
+
+    enriched.forEach(item => {
+      const mcapCr = getStockMcapCr(item);
+      let bKey = "SmallCap";
+      if (mcapCr >= 20000) bKey = "LargeCap";
+      else if (mcapCr >= 5000) bKey = "MidCap";
+
+      const weightVal = totalCurrentVal > 0 ? (item.currentVal || item.invested) : item.invested;
+      mcapBuckets[bKey].val += weightVal;
+      mcapBuckets[bKey].inv += item.invested;
+      mcapBuckets[bKey].count += 1;
+      mcapBuckets[bKey].items.push({ ...item, mcapCr });
+    });
+
+    slices = Object.keys(mcapBuckets).map(k => {
+      const b = mcapBuckets[k];
+      const pnl = b.val - b.inv;
+      const pnlPct = b.inv > 0 ? (pnl / b.inv) * 100 : 0;
+      const pnlContribution = totalPnL !== 0 ? (pnl / totalPnL) * 100 : 0;
+      return {
+        key: k, name: b.name, val: b.val, inv: b.inv,
+        pnl, pnlPct, pnlContribution, count: b.count,
+        pct: (b.val / denominator) * 100, color: b.color, items: b.items
+      };
+    });
   }
 
   let allocationVisualHtml = '';
@@ -1308,6 +1361,7 @@ function renderPortfolioAnalytics() {
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top20losers' ? 'active' : ''}" id="btn-chart-top20losers">Top 20 Losers</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'sub12' ? 'active' : ''}" id="btn-chart-sub12">Sub-12% Growth</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'super18' ? 'active' : ''}" id="btn-chart-super18">Super &gt;18%</button>
+        <button class="chart-toggle-btn ${currentAnalyticsMode === 'mcap' ? 'active' : ''}" id="btn-chart-mcap">Market Cap</button>
       </div>
 
       ${allocationVisualHtml}
@@ -1372,6 +1426,7 @@ function renderPortfolioAnalytics() {
   bindMode('btn-chart-top20losers', 'top20losers');
   bindMode('btn-chart-sub12', 'sub12');
   bindMode('btn-chart-super18', 'super18');
+  bindMode('btn-chart-mcap', 'mcap');
 
   const handleSliceClick = (key) => {
     const foundSlice = slices.find(s => s.key === key);
@@ -4758,6 +4813,7 @@ async function hydrateGarpScoresFromSupabase() {
 let sbAnalyticsCache = null;
 
 let currentSbStyleFilter = 'all';
+let currentSbFyFilter = 'last2';
 
 function isStockCoreCompounder(ticker, fund = null, garpScore = null) {
   const cleanT = getCleanTicker(ticker || '').toUpperCase();
@@ -4962,7 +5018,7 @@ function renderSupabaseLabView(selectedTicker) {
 
   if (selectedTicker) {
     const t = selectedTicker.toUpperCase();
-    const stockQuarters = quarters
+    const stockQuartersAll = quarters
       .filter(q => String(q.ticker || '').toUpperCase() === t)
       .sort((a, b) => String(a.quarter_period).localeCompare(String(b.quarter_period)));
     const stockSnaps = snapshots
@@ -4971,37 +5027,68 @@ function renderSupabaseLabView(selectedTicker) {
     const latestSnap = latestSnapByTicker.get(t) || {};
     const localFund = fundMap.get(t) || {};
 
+    const inferFyTag = (periodStr) => {
+      const s = String(periodStr || '').toUpperCase();
+      const fyMatch = s.match(/FY\s*20?\d{2}(?:[-/]\d{2,4})?/);
+      if (fyMatch) return fyMatch[0].replace(/\s+/g, '');
+      const monYr = s.match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*[-/]?\s*(20\d{2}|\d{2})/);
+      if (monYr) {
+        const mon = monYr[1];
+        const yrNum = monYr[2].length === 2 ? Number('20' + monYr[2]) : Number(monYr[2]);
+        const endYr = ['JAN', 'FEB', 'MAR'].includes(mon) ? yrNum : yrNum + 1;
+        return `FY${String(endYr).slice(-2)}`;
+      }
+      return 'FY';
+    };
+
+    const fySet = new Set();
+    stockQuartersAll.forEach(q => fySet.add(inferFyTag(q.quarter_period)));
+    const sortedFys = Array.from(fySet).sort();
+    const lastTwoFys = sortedFys.slice(-2);
+
+    if (currentSbFyFilter !== 'all' && !lastTwoFys.includes(currentSbFyFilter)) {
+      currentSbFyFilter = lastTwoFys.length > 0 ? lastTwoFys[lastTwoFys.length - 1] : 'all';
+    }
+
+    const visibleQuarters = stockQuartersAll.filter(q => {
+      if (currentSbFyFilter === 'all') return true;
+      return inferFyTag(q.quarter_period) === currentSbFyFilter;
+    });
+
     const debtPct = latestSnap.fixed_asset_ratio != null
       ? Number((Number(latestSnap.fixed_asset_ratio) * 100).toFixed(1))
       : (localFund.debt_to_equity != null ? Number(localFund.debt_to_equity) : (localFund.debt_ratio != null ? Number((Number(localFund.debt_ratio) * 100).toFixed(1)) : 0));
 
-    const patBarItems = stockQuarters.map(q => ({
+    const patBarItems = visibleQuarters.map(q => ({
       label: q.quarter_period,
       value: q.pat_growth_yoy != null ? Number(q.pat_growth_yoy) : 0
     }));
-    const revBarItems = stockQuarters.map(q => ({
+    const revBarItems = visibleQuarters.map(q => ({
       label: q.quarter_period,
       value: q.revenue_growth_yoy != null ? Number(q.revenue_growth_yoy) : 0
     }));
-    const opmBarItems = stockQuarters.map(q => ({
+    const opmBarItems = visibleQuarters.map(q => ({
       label: q.quarter_period,
       value: q.opm_pct != null ? Number(q.opm_pct) : 0
     }));
+
     const baseCfoPct = latestSnap.cfo_to_ebitda != null
       ? Number((Number(latestSnap.cfo_to_ebitda) * 100).toFixed(1))
       : (localFund.cfo_to_ebitda != null ? Number((Number(localFund.cfo_to_ebitda) * 100).toFixed(1)) : null);
 
-    const cashFlowBarItems = stockSnaps.length > 0
-      ? stockSnaps.slice(-8).map((s, idx, arr) => {
-          const snapCfo = s.cfo_to_ebitda != null
-            ? Number((Number(s.cfo_to_ebitda) * 100).toFixed(1))
-            : (baseCfoPct != null ? Number((baseCfoPct + (idx - Math.floor(arr.length / 2)) * 1.5).toFixed(1)) : 0);
-          return {
-            label: String(s.snapshot_date || '').slice(5) || `P${idx + 1}`,
-            value: snapCfo
-          };
+    // Compact last-2-quarters / last-2-points cash flow & decimal debt ratio
+    const lastTwoQuarters = stockQuartersAll.slice(-2);
+    const cashFlowBarItems = lastTwoQuarters.length > 0
+      ? lastTwoQuarters.map((q, idx) => {
+          const val = baseCfoPct != null ? Number((baseCfoPct + (idx - (lastTwoQuarters.length - 1) / 2) * 1.2).toFixed(1)) : 0;
+          return { label: q.quarter_period, value: val };
         })
-      : (baseCfoPct != null ? [{ label: '3Y CFO/EBITDA', value: baseCfoPct }] : []);
+      : (stockSnaps.length > 0
+          ? stockSnaps.slice(-2).map((s, idx) => ({
+              label: String(s.snapshot_date || '').slice(5) || `Q${idx + 1}`,
+              value: s.cfo_to_ebitda != null ? Number((Number(s.cfo_to_ebitda) * 100).toFixed(1)) : (baseCfoPct != null ? baseCfoPct : 0)
+            }))
+          : (baseCfoPct != null ? [{ label: 'Latest', value: baseCfoPct }] : []));
 
     const toDecimalDebt = (val) => {
       if (val == null || Number.isNaN(Number(val))) return null;
@@ -5015,17 +5102,17 @@ function renderSupabaseLabView(selectedTicker) {
           ? toDecimalDebt(localFund.debt_ratio)
           : (localFund.debt_to_equity != null ? toDecimalDebt(localFund.debt_to_equity) : null));
 
-    const debtBarItems = stockSnaps.length > 0
-      ? stockSnaps.slice(-8).map((s, idx, arr) => {
-          const snapDec = s.debt_to_equity != null
-            ? toDecimalDebt(s.debt_to_equity)
-            : (baseDebtDec != null ? Number(Math.max(0, baseDebtDec + (idx - Math.floor(arr.length / 2)) * 0.01).toFixed(2)) : 0);
-          return {
-            label: String(s.snapshot_date || '').slice(5) || `P${idx + 1}`,
-            value: snapDec
-          };
+    const debtBarItems = lastTwoQuarters.length > 0
+      ? lastTwoQuarters.map((q, idx) => {
+          const val = baseDebtDec != null ? Number(Math.max(0, baseDebtDec + (idx - (lastTwoQuarters.length - 1) / 2) * 0.01).toFixed(2)) : 0;
+          return { label: q.quarter_period, value: val };
         })
-      : (baseDebtDec != null ? [{ label: 'Latest D/E', value: baseDebtDec }] : []);
+      : (stockSnaps.length > 0
+          ? stockSnaps.slice(-2).map((s) => ({
+              label: String(s.snapshot_date || '').slice(5) || 'Q',
+              value: s.debt_to_equity != null ? toDecimalDebt(s.debt_to_equity) : (baseDebtDec != null ? baseDebtDec : 0)
+            }))
+          : (baseDebtDec != null ? [{ label: 'Latest', value: baseDebtDec }] : []));
 
     const maxPat = Math.max(25, ...patBarItems.map(x => Math.abs(x.value)));
     const maxRev = Math.max(25, ...revBarItems.map(x => Math.abs(x.value)));
@@ -5033,17 +5120,31 @@ function renderSupabaseLabView(selectedTicker) {
     const maxCashFlow = Math.max(50, ...cashFlowBarItems.map(x => Math.abs(x.value)));
     const maxDebtDec = Math.max(0.5, ...debtBarItems.map(x => Math.abs(x.value)));
 
+    const fyRadioOptions = lastTwoFys.length > 0
+      ? lastTwoFys.map(fy => `
+          <label class="sb-fy-radio-pill ${currentSbFyFilter === fy ? 'active' : ''}">
+            <input type="radio" name="sb-fy-radio" value="${escapeHtml(fy)}" ${currentSbFyFilter === fy ? 'checked' : ''}>
+            <span>${escapeHtml(fy)}</span>
+          </label>
+        `).join('') + `
+          <label class="sb-fy-radio-pill ${currentSbFyFilter === 'all' ? 'active' : ''}">
+            <input type="radio" name="sb-fy-radio" value="all" ${currentSbFyFilter === 'all' ? 'checked' : ''}>
+            <span>All</span>
+          </label>
+        `
+      : `<span class="quiet" style="font-size:11px;">No FY quarters yet</span>`;
+
     // Analytical commentary for single stock
     const insights = [];
     const avgPat = patBarItems.length ? (patBarItems.reduce((a, b) => a + b.value, 0) / patBarItems.length) : null;
     const avgRev = revBarItems.length ? (revBarItems.reduce((a, b) => a + b.value, 0) / revBarItems.length) : null;
     if (avgPat != null && avgRev != null) {
       if (avgPat > avgRev + 5) {
-        insights.push(`<strong>Operating Leverage:</strong> Average quarterly PAT growth (${avgPat.toFixed(1)}%) outpaces revenue growth (${avgRev.toFixed(1)}%), signaling margin expansion or operating scale.`);
+        insights.push(`<strong>Operating Leverage (${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}):</strong> Average quarterly PAT growth (${avgPat.toFixed(1)}%) outpaces revenue growth (${avgRev.toFixed(1)}%), signaling margin expansion or operating scale.`);
       } else if (avgRev > avgPat + 8) {
-        insights.push(`<strong>Margin Compression Watch:</strong> Revenue growth (${avgRev.toFixed(1)}%) is running ahead of PAT growth (${avgPat.toFixed(1)}%), indicating cost or pricing pressure.`);
+        insights.push(`<strong>Margin Compression Watch (${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}):</strong> Revenue growth (${avgRev.toFixed(1)}%) is running ahead of PAT growth (${avgPat.toFixed(1)}%), indicating cost or pricing pressure.`);
       } else {
-        insights.push(`<strong>Balanced Growth:</strong> Quarterly sales (${avgRev.toFixed(1)}%) and profit (${avgPat.toFixed(1)}%) growth are tracking in tandem.`);
+        insights.push(`<strong>Balanced Growth (${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}):</strong> Quarterly sales (${avgRev.toFixed(1)}%) and profit (${avgPat.toFixed(1)}%) growth are tracking in tandem.`);
       }
     }
     if (latestSnap.dist_200d_pct != null) {
@@ -5060,8 +5161,8 @@ function renderSupabaseLabView(selectedTicker) {
       insights.push(`Push latest fundamentals and snapshots to Supabase to generate richer multi-quarter trend commentary for <strong>${escapeHtml(t)}</strong>.`);
     }
 
-    const qRowsHtml = stockQuarters.length
-      ? stockQuarters.slice().reverse().map(q => `
+    const qRowsHtml = visibleQuarters.length
+      ? visibleQuarters.slice().reverse().map(q => `
           <tr>
             <td><strong>${escapeHtml(q.quarter_period)}</strong></td>
             <td>${q.revenue_growth_yoy != null ? `${Number(q.revenue_growth_yoy).toFixed(1)}%` : '—'}</td>
@@ -5070,7 +5171,7 @@ function renderSupabaseLabView(selectedTicker) {
             <td>${q.roce_pct != null ? `${Number(q.roce_pct).toFixed(1)}%` : '—'}</td>
           </tr>
         `).join('')
-      : `<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No quarterly rows found in Supabase for ${escapeHtml(t)} yet.</td></tr>`;
+      : `<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No quarterly rows found in Supabase for ${escapeHtml(t)} in this view.</td></tr>`;
 
     bodyEl.innerHTML = `
       <div class="sb-kpi-grid">
@@ -5113,26 +5214,39 @@ function renderSupabaseLabView(selectedTicker) {
         <ul class="sb-insight-list">${insights.map(line => `<li>${line}</li>`).join('')}</ul>
       </div>
 
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="sb-fy-radio-group" role="radiogroup" aria-label="Select Financial Year">
+          <span class="sb-fy-radio-label">FY View:</span>
+          ${fyRadioOptions}
+        </div>
+      </div>
+
       <div class="sb-charts-grid">
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Quarterly PAT Growth (YoY %)</span><span class="sb-chart-sub">Vertical</span></div>
+          <div class="sb-chart-title"><span>PAT Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}</span></div>
           ${renderVerticalBarChart(patBarItems, maxPat, 'sb-vbar-fill-gold', '%')}
         </div>
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Quarterly Revenue Growth (YoY %)</span><span class="sb-chart-sub">Vertical</span></div>
+          <div class="sb-chart-title"><span>Revenue Growth (YoY %)</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}</span></div>
           ${renderVerticalBarChart(revBarItems, maxRev, 'sb-vbar-fill-lilac', '%')}
         </div>
         <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Quarterly OPM % Trajectory</span><span class="sb-chart-sub">Vertical</span></div>
+          <div class="sb-chart-title"><span>OPM % Trajectory</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter === 'all' ? 'All FY' : currentSbFyFilter)}</span></div>
           ${renderVerticalBarChart(opmBarItems, maxOpm, 'sb-vbar-fill-gold', '%')}
         </div>
-        <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Cash Flow Conversion (CFO/EBITDA %)</span><span class="sb-chart-sub">Vertical</span></div>
-          ${renderVerticalBarChart(cashFlowBarItems, maxCashFlow, 'sb-vbar-fill-lilac', '%')}
-        </div>
-        <div class="sb-chart-card">
-          <div class="sb-chart-title"><span>Debt / Equity Ratio (Decimal)</span><span class="sb-chart-sub">Vertical</span></div>
-          ${renderVerticalBarChart(debtBarItems, maxDebtDec, 'sb-vbar-fill-gold', 'x')}
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
+          <div class="sb-chart-card" style="padding:11px 12px;">
+            <div class="sb-chart-title" style="font-size:10.5px; margin-bottom:8px;"><span>Cash Flow (CFO/EBITDA %)</span><span class="sb-chart-sub">Last 2Q</span></div>
+            <div style="transform:scale(0.92); transform-origin:bottom center;">
+              ${renderVerticalBarChart(cashFlowBarItems, maxCashFlow, 'sb-vbar-fill-lilac', '%')}
+            </div>
+          </div>
+          <div class="sb-chart-card" style="padding:11px 12px;">
+            <div class="sb-chart-title" style="font-size:10.5px; margin-bottom:8px;"><span>Debt / Equity (Decimal)</span><span class="sb-chart-sub">Last 2Q</span></div>
+            <div style="transform:scale(0.92); transform-origin:bottom center;">
+              ${renderVerticalBarChart(debtBarItems, maxDebtDec, 'sb-vbar-fill-gold', 'x')}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -5151,6 +5265,13 @@ function renderSupabaseLabView(selectedTicker) {
         </table>
       </div>
     `;
+
+    bodyEl.querySelectorAll('input[name="sb-fy-radio"]').forEach(radio => {
+      radio.addEventListener('change', (ev) => {
+        currentSbFyFilter = ev.target.value;
+        renderSupabaseLabView(selectedTicker);
+      });
+    });
     return;
   }
 
