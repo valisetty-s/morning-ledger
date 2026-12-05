@@ -2293,6 +2293,76 @@
     line-height: 1.45;
   }
 
+/* Vertical Bar Chart Columns for Individual Stocks in Supabase Lab */
+  .sb-vbar-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 8px;
+    height: 168px;
+    padding: 18px 8px 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  .sb-vbar-col {
+    flex: 1 1 0;
+    min-width: 34px;
+    max-width: 64px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .sb-vbar-val {
+    font-family: 'SF Mono', monospace;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .sb-vbar-plot {
+    width: 100%;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sb-vbar-fill-gold {
+    width: 72%;
+    min-height: 4px;
+    background: linear-gradient(180deg, #FACC15 0%, #D4AF37 100%);
+    border-radius: 6px 6px 2px 2px;
+    transition: height 0.45s ease;
+  }
+  .sb-vbar-fill-lilac {
+    width: 72%;
+    min-height: 4px;
+    background: linear-gradient(180deg, #E5D8F3 0%, #B59BD6 100%);
+    border-radius: 6px 6px 2px 2px;
+    transition: height 0.45s ease;
+  }
+  .sb-vbar-fill-neg {
+    width: 72%;
+    min-height: 4px;
+    background: linear-gradient(180deg, #FB7185 0%, #E11D48 100%);
+    border-radius: 6px 6px 2px 2px;
+    transition: height 0.45s ease;
+  }
+  .sb-vbar-lbl {
+    font-family: 'SF Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--sb-lavender-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
   .sb-table-wrap {
     overflow-x: auto;
     border: 1px solid var(--sb-lavender-border);
