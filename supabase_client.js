@@ -135,7 +135,11 @@
 
         const pegVal = fund ? (fund.pegRatio != null ? fund.pegRatio : fund.peg_ratio) : null;
         const debtEqVal = fund
-          ? (fund.debt_to_equity != null ? Number(fund.debt_to_equity) : (fund.debt_ratio != null ? Number((Number(fund.debt_ratio) * 100).toFixed(2)) : null))
+          ? (fund.debt_ratio != null
+              ? Number(Number(fund.debt_ratio).toFixed(2))
+              : (fund.debt_to_equity != null
+                  ? Number((Number(fund.debt_to_equity) > 1 ? Number(fund.debt_to_equity) / 100 : Number(fund.debt_to_equity)).toFixed(2))
+                  : null))
           : null;
         const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
 

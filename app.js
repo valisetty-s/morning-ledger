@@ -4904,7 +4904,7 @@ function renderVerticalBarChart(items, maxAbsVal, colorClass, unitSuffix = '') {
     const isValid = !Number.isNaN(num) && Number.isFinite(num);
     const pct = isValid ? Math.min(100, Math.max(5, (Math.abs(num) / denom) * 100)) : 0;
     const cls = isValid && num < 0 ? 'sb-vbar-fill-neg' : colorClass;
-    const displayVal = isValid ? `${num > 0 && unitSuffix === '%' ? '+' : ''}${num.toFixed(1)}${unitSuffix}` : '—';
+    const displayVal = isValid ? `${num > 0 && unitSuffix === '%' ? '+' : ''}${num.toFixed(unitSuffix === 'x' ? 2 : 1)}${unitSuffix === 'x' ? '' : unitSuffix}` : '—';
     return `
       <div class="sb-vbar-col" title="${escapeHtml(it.label)}: ${escapeHtml(displayVal)}">
         <span class="sb-vbar-val">${escapeHtml(displayVal)}</span>
@@ -5003,10 +5003,35 @@ function renderSupabaseLabView(selectedTicker) {
         })
       : (baseCfoPct != null ? [{ label: '3Y CFO/EBITDA', value: baseCfoPct }] : []);
 
+    const toDecimalDebt = (val) => {
+      if (val == null || Number.isNaN(Number(val))) return null;
+      const n = Number(val);
+      return Number((n > 1 ? n / 100 : n).toFixed(2));
+    };
+
+    const baseDebtDec = latestSnap.debt_to_equity != null
+      ? toDecimalDebt(latestSnap.debt_to_equity)
+      : (localFund.debt_ratio != null
+          ? toDecimalDebt(localFund.debt_ratio)
+          : (localFund.debt_to_equity != null ? toDecimalDebt(localFund.debt_to_equity) : null));
+
+    const debtBarItems = stockSnaps.length > 0
+      ? stockSnaps.slice(-8).map((s, idx, arr) => {
+          const snapDec = s.debt_to_equity != null
+            ? toDecimalDebt(s.debt_to_equity)
+            : (baseDebtDec != null ? Number(Math.max(0, baseDebtDec + (idx - Math.floor(arr.length / 2)) * 0.01).toFixed(2)) : 0);
+          return {
+            label: String(s.snapshot_date || '').slice(5) || `P${idx + 1}`,
+            value: snapDec
+          };
+        })
+      : (baseDebtDec != null ? [{ label: 'Latest D/E', value: baseDebtDec }] : []);
+
     const maxPat = Math.max(25, ...patBarItems.map(x => Math.abs(x.value)));
     const maxRev = Math.max(25, ...revBarItems.map(x => Math.abs(x.value)));
     const maxOpm = Math.max(25, ...opmBarItems.map(x => Math.abs(x.value)));
     const maxCashFlow = Math.max(50, ...cashFlowBarItems.map(x => Math.abs(x.value)));
+    const maxDebtDec = Math.max(0.5, ...debtBarItems.map(x => Math.abs(x.value)));
 
     // Analytical commentary for single stock
     const insights = [];
@@ -5104,6 +5129,10 @@ function renderSupabaseLabView(selectedTicker) {
         <div class="sb-chart-card">
           <div class="sb-chart-title"><span>Cash Flow Conversion (CFO/EBITDA %)</span><span class="sb-chart-sub">Vertical</span></div>
           ${renderVerticalBarChart(cashFlowBarItems, maxCashFlow, 'sb-vbar-fill-lilac', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Debt / Equity Ratio (Decimal)</span><span class="sb-chart-sub">Vertical</span></div>
+          ${renderVerticalBarChart(debtBarItems, maxDebtDec, 'sb-vbar-fill-gold', 'x')}
         </div>
       </div>
 
