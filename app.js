@@ -43,9 +43,9 @@ const DEFAULT_STOCKS = [
   ["OSWALPUMPS","Oswal Pumps","Watch",0,0],["PREMEXPLN","Premier Explosives","Watch",0,0],
   ["TRAVELFOOD","Travel Food Services","Watch",0,0],["GMDCLTD","GMDC","Watch",0,0],
   ["ETERNAL","Eternal (Zomato)","Watch",0,0],["TRIVENI","Triveni Engineering","Watch",0,0],
-  ["DEEPINDS","Deep Industries","Watch",0,0],["STLTECH-BE","Sterlite Technologies","Watch",0,0],
+  ["DEEPINDS","Deep Industries","Watch",0,0],["STLTECH","Sterlite Technologies","Watch",0,0],
   ["PRECWIRE","Precision Wires","Watch",0,0],["PACEDIGITK","Pace Digitek","Watch",0,0],
-  ["ADFFOODS","ADF Foods","Watch",0,0],["QPOWER-BE","Quality Power Electrical","Watch",0,0],
+  ["ADFFOODS","ADF Foods","Watch",0,0],["QPOWER","Quality Power Electrical","Watch",0,0],
   ["AEROFLEX","Aeroflex Industries","Watch",0,0],["SPICEJET","SpiceJet","Watch",0,0],
   ["IDEA","Vodafone Idea","Watch",0,0],["HFCL","HFCL Ltd","Watch",0,0],
   // --- Added from Latest Holdings ---
@@ -58,7 +58,7 @@ const DEFAULT_STOCKS = [
   ["JYOTICNC","Jyoti CNC Automation","Top31-50",0,0],["KANOHAR","Kanohar Electricals","Top51-75",0,0],
   ["KRN","KRN Heat Exchanger","Top31-50",0,0],["LALPATHLAB","Dr. Lal PathLabs","Top31-50",0,0],
   ["LENSKART","Lenskart Solutions","Top51-75",0,0],["MACPOWER","Macpower CNC Machines","Top51-75",0,0],
-  ["MARINE","Marine Electricals (India)","Top51-75",0,0],["MILKYMIST-BE","Milky Mist Dairy Food","Top51-75",0,0],
+  ["MARINE","Marine Electricals (India)","Top51-75",0,0],["MILKYMIST","Milky Mist Dairy Food","Top51-75",0,0],
   ["MOLBIO","Molbio Diagnostics","Top31-50",0,0],["NAM-INDIA","Nippon Life India AMC","Top31-50",0,0],
   ["NEOGEN","Neogen Chemicals","Top31-50",0,0],["NSE","National Stock Exchange (NSE)","Top30",0,0],
   ["PGIL","Pearl Global Industries","Top51-75",0,0],["RAYMOND","Raymond Ltd (Engineering)","Top51-75",0,0],
@@ -152,7 +152,8 @@ const SECTOR_MAP = {
 };
 
 function getCleanTicker(ticker) {
-  return ticker.replace(/-(BE|SM|IL|BL|N1|N2)$/i, '');
+  if (!ticker) return '';
+  return String(ticker).trim().replace(/-(BE|SM|IL|BL|N1|N2)$/i, '').replace(/[\s\-_]BE$/i, '').trim();
 }
 
 function getActiveProfile() {
@@ -565,6 +566,32 @@ function init() {
 
   const bulkGarpBtn = $('#bulk-garp-btn');
   if (bulkGarpBtn) bulkGarpBtn.addEventListener('click', runBulkGarpAudit);
+
+  const pushSupabaseBtn = $('#push-supabase-btn');
+  if (pushSupabaseBtn) {
+    pushSupabaseBtn.addEventListener('click', async () => {
+      if (!window.SupabaseSyncEngine || typeof window.SupabaseSyncEngine.pushExistingToSupabase !== 'function') return;
+      const origHtml = pushSupabaseBtn.innerHTML;
+      pushSupabaseBtn.disabled = true;
+      pushSupabaseBtn.classList.add('spinning');
+      pushSupabaseBtn.innerHTML = '<span>⏳ Pushing…</span>';
+      try {
+        const res = await window.SupabaseSyncEngine.pushExistingToSupabase();
+        if (res && res.status === 'success') {
+          pushSupabaseBtn.innerHTML = `<span>✓ Pushed (${res.count || 0})</span>`;
+        } else {
+          pushSupabaseBtn.innerHTML = `<span>⚠ Push Failed</span>`;
+        }
+      } catch (e) {
+        pushSupabaseBtn.innerHTML = `<span>⚠ Push Error</span>`;
+      } finally {
+        pushSupabaseBtn.classList.remove('spinning');
+        pushSupabaseBtn.disabled = false;
+        setTimeout(() => { pushSupabaseBtn.innerHTML = origHtml; }, 3500);
+      }
+    });
+  }
+
 
   const profSelEl = $('#profile-select');
   if (profSelEl) {
@@ -1713,7 +1740,8 @@ function parseRowsFromSheet(rows) {
   for (let i = startIdx; i < rows.length; i++) {
     const row = rows[i];
     if (!row || !row[0]) continue;
-    const ticker = String(row[0]).trim().toUpperCase();
+    const rawTicker = String(row[0]).trim().toUpperCase();
+    const ticker = getCleanTicker(rawTicker);
     if (!looksLikeRealTicker(ticker)) continue;
 
     const company = String(row[1] || row[0]).trim();
@@ -1738,7 +1766,8 @@ function parseKiteHoldingsRows(rows) {
   const result = [];
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
-    const ticker = String(row[instrIdx] || '').trim().toUpperCase();
+    const rawTicker = String(row[instrIdx] || '').trim().toUpperCase();
+    const ticker = getCleanTicker(rawTicker);
     if (!looksLikeRealTicker(ticker)) continue;
     const qty = qtyIdx !== -1 ? (Number(row[qtyIdx]) || 0) : 0;
     const avgPrice = avgIdx !== -1 ? (Number(row[avgIdx]) || 0) : 0;
@@ -1973,7 +2002,7 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
   const existingByTicker = new Map(existing.map(([t, c, tier, q, a]) => [t.toUpperCase(), [t, c, tier, q, a]]));
   const defaultsByTicker = new Map(DEFAULT_STOCKS.map(([t, c, tier]) => [t.toUpperCase(), [t, c, tier, 0, 0]]));
 
-  const stripSeriesSuffix = (t) => t.replace(/-(BE|SM|IL|BL|N1|N2)$/i, '');
+  const stripSeriesSuffix = (t) => getCleanTicker(t);
   const buildStrippedIndex = (map) => {
     const stripped = new Map();
     for (const [key, value] of map) {
@@ -4262,9 +4291,9 @@ async function runBulkGarpAudit() {
   isBulkGarpRunning = false;
   renderContent();
   renderPortfolioAnalytics();
-  // Safe non-blocking trigger for daily history
+
   if (window.SupabaseSyncEngine && typeof window.SupabaseSyncEngine.syncAuditResults === 'function') {
-     window.SupabaseSyncEngine.syncAuditResults(stocks, savedScores);
+    window.SupabaseSyncEngine.syncAuditResults(stocks, savedScores);
   }
 }
 

@@ -1,14 +1,64 @@
 /* supabase_client.js — Independent persistence & analytics engine */
 (function() {
+  function getActiveStocksList() {
+    if (typeof Store !== 'undefined' && Store && typeof Store.getStocks === 'function') {
+      return Store.getStocks();
+    }
+    const profile = localStorage.getItem('ml_active_profile') || 'self';
+    const raw = localStorage.getItem(`ml_stocks_${profile}`) || (profile === 'self' ? localStorage.getItem('ml_stocks') : null);
+    if (!raw) return [];
+    try { return JSON.parse(raw); } catch (e) { return []; }
+  }
+
+  function getActiveSavedScores() {
+    if (typeof getSavedGarpScores === 'function') {
+      return getSavedGarpScores();
+    }
+    const profile = localStorage.getItem('ml_active_profile') || 'self';
+    const raw = localStorage.getItem(`ml_garp_scores_${profile}`) || localStorage.getItem('ml_garp_scores') || '{}';
+    try { return JSON.parse(raw); } catch (e) { return {}; }
+  }
+
+  function getActiveNewsCache() {
+    if (typeof newsData !== 'undefined' && newsData && Array.isArray(newsData.results)) {
+      return newsData;
+    }
+    if (typeof Store !== 'undefined' && Store && typeof Store.getCache === 'function') {
+      const c = Store.getCache();
+      if (c && Array.isArray(c.results)) return c;
+    }
+    const profile = localStorage.getItem('ml_active_profile') || 'self';
+    const raw = localStorage.getItem(`ml_news_cache_${profile}`) || localStorage.getItem('ml_news_cache') || '{}';
+    try { return JSON.parse(raw); } catch (e) { return {}; }
+  }
+
+  function cleanSym(sym) {
+    if (!sym) return '';
+    if (typeof getCleanTicker === 'function') return getCleanTicker(sym).toUpperCase();
+    return String(sym).trim().replace(/-(BE|SM|IL|BL|N1|N2)$/i, '').replace(/[\s\-_]BE$/i, '').trim().toUpperCase();
+  }
+
   window.SupabaseSyncEngine = {
     async syncAuditResults(stocksList, savedScores) {
-      const backendUrl = localStorage.getItem('ml_kite_backend_url') || '';
-      if (!backendUrl || !Array.isArray(stocksList) || stocksList.length === 0) return;
+      const backendUrl = (typeof getBackendUrl === 'function' ? getBackendUrl() : (localStorage.getItem('ml_kite_backend_url') || '')).trim().replace(/\/$/, '');
+      const effectiveStocks = Array.isArray(stocksList) && stocksList.length > 0 ? stocksList : getActiveStocksList();
+      const scores = (savedScores && typeof savedScores === 'object') ? savedScores : getActiveSavedScores();
 
-      const cache = JSON.parse(localStorage.getItem('ml_news_cache_' + (localStorage.getItem('ml_active_profile') || 'self')) || '{}');
+      if (!backendUrl) {
+        return { status: 'error', error: 'Backend URL is not configured in Settings.' };
+      }
+      if (!Array.isArray(effectiveStocks) || effectiveStocks.length === 0) {
+        return { status: 'error', error: 'No stocks found to push.' };
+      }
+
+      const cache = getActiveNewsCache();
       const resultsMap = new Map();
       if (cache && Array.isArray(cache.results)) {
-        cache.results.forEach(r => resultsMap.set(r.ticker, r));
+        cache.results.forEach(r => {
+          resultsMap.set(r.ticker, r);
+          const c = cleanSym(r.ticker);
+          if (c) resultsMap.set(c, r);
+        });
       }
 
       const todayStr = new Intl.DateTimeFormat('en-CA', {
@@ -20,39 +70,49 @@
 
       const records = [];
 
-      for (const [ticker, company, tier] of stocksList) {
-        const cleanT = ticker.replace(/-(BE|SM|IL|BL|N1|N2)$/i, '');
+      for (const row of effectiveStocks) {
+        const ticker = row[0];
+        const company = row[1];
+        const tier = row[2];
+        if (!ticker) continue;
+        const cleanT = cleanSym(ticker);
         const entry = resultsMap.get(ticker) || resultsMap.get(cleanT);
         const q = entry && entry.quote ? entry.quote : null;
 
-        // Pull cached fundamentals
         let fund = null;
-        try {
-          const rawF = localStorage.getItem(`ml_fund_${cleanT}`);
-          if (rawF) fund = JSON.parse(rawF).fundamentals;
-        } catch (e) {}
+        if (typeof getCachedFundamentals === 'function') {
+          fund = getCachedFundamentals(cleanT) || getCachedFundamentals(ticker);
+        }
+        if (!fund) {
+          try {
+            const rawF = localStorage.getItem(`ml_fund_${cleanT}`) || localStorage.getItem(`ml_fund_${ticker}`);
+            if (rawF) fund = JSON.parse(rawF).fundamentals;
+          } catch (e) {}
+        }
 
-        const scoreObj = savedScores[ticker] || savedScores[cleanT];
-        const garpScore = scoreObj ? scoreObj.score : null;
+        const scoreObj = scores[ticker] || scores[cleanT];
+        const garpScore = scoreObj && scoreObj.score != null ? Number(scoreObj.score) : null;
 
         const ltp = q && q.last_price != null ? Number(q.last_price) : null;
         const dma50 = q && q.dma_50 != null ? Number(q.dma_50) : null;
         const dma200 = q && q.dma_200 != null ? Number(q.dma_200) : null;
 
-        const dist50 = (ltp && dma50) ? Number((((ltp - dma50) / dma50) * 100).toFixed(2)) : null;
-        const dist200 = (ltp && dma200) ? Number((((ltp - dma200) / dma200) * 100).toFixed(2)) : null;
+        const dist50 = (ltp != null && dma50) ? Number((((ltp - dma50) / dma50) * 100).toFixed(2)) : null;
+        const dist200 = (ltp != null && dma200) ? Number((((ltp - dma200) / dma200) * 100).toFixed(2)) : null;
 
-        // Classify trend
         let trend = 'neutral';
-        if (dma200 != null && ltp < dma200) trend = 'below-200';
-        else if (dma50 != null && ltp < dma50) trend = 'dip-buy';
-        else if (q && q.dma_20 != null && dma50 != null && ltp >= q.dma_20 && ltp >= dma50) trend = 'uptrend';
+        if (ltp != null && dma200 != null && ltp < dma200) trend = 'below-200';
+        else if (ltp != null && dma50 != null && ltp < dma50) trend = 'dip-buy';
+        else if (ltp != null && q && q.dma_20 != null && dma50 != null && ltp >= q.dma_20 && ltp >= dma50) trend = 'uptrend';
 
         let signalLabel = null;
         if (typeof getActionSignal === 'function' && entry) {
-          const sig = getActionSignal(entry, savedScores);
+          const sig = getActionSignal(entry, scores);
           if (sig) signalLabel = sig.label;
         }
+
+        const pegVal = fund ? (fund.pegRatio != null ? fund.pegRatio : fund.peg_ratio) : null;
+        const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
 
         records.push({
           ticker: cleanT,
@@ -64,7 +124,7 @@
           volume: q && q.volume != null ? Number(q.volume) : null,
           volume_vs_avg_pct: q && q.volume_vs_avg_pct != null ? Number(q.volume_vs_avg_pct) : null,
           trailing_pe: fund && fund.trailing_pe != null ? Number(fund.trailing_pe) : null,
-          peg_ratio: fund && (fund.pegRatio || fund.peg_ratio) != null ? Number(fund.pegRatio || fund.peg_ratio) : null,
+          peg_ratio: pegVal != null ? Number(pegVal) : null,
           price_to_book: fund && fund.price_to_book != null ? Number(fund.price_to_book) : null,
           dma_20: q && q.dma_20 != null ? Number(q.dma_20) : null,
           dma_50: dma50,
@@ -77,21 +137,31 @@
           cfo_to_ebitda: fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null,
           cwip_ratio: fund && fund.cwip_ratio != null ? Number(fund.cwip_ratio) : null,
           fixed_asset_ratio: fund && fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
-          promoter_pledge_pct: (function() {
-            if (typeof getPromoterPledgePct === 'function') return getPromoterPledgePct(fund);
-            return null;
-          })()
+          promoter_pledge_pct: pledgeVal != null ? Number(pledgeVal) : null
         });
       }
 
-      // Non-blocking fire-and-forget sync
       try {
-        fetch(`${backendUrl}/api/supabase/snapshot`, {
+        console.log(`[SupabaseSync] Sending ${records.length} records to /api/supabase/snapshot...`);
+        const resp = await fetch(`${backendUrl}/api/supabase/snapshot`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ records })
-        }).catch(() => {});
-      } catch (err) {}
+        });
+        const resData = await resp.json();
+        console.log('[SupabaseSync] Response:', resData);
+        if (!resp.ok) {
+          return { status: 'error', error: resData.error || `HTTP ${resp.status}` };
+        }
+        return resData;
+      } catch (err) {
+        console.warn('[SupabaseSync] Error sending snapshot:', err);
+        return { status: 'error', error: err && err.message ? err.message : String(err) };
+      }
+    },
+
+    async pushExistingToSupabase() {
+      return this.syncAuditResults(getActiveStocksList(), getActiveSavedScores());
     }
   };
 })();

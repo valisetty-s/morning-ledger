@@ -2069,9 +2069,10 @@
       <button class="pill-btn pill-cues" id="global-cues-btn"><span>🌐 Global Cues</span></button>
     </div>
 
-    <div class="header-actions" style="display:flex; align-items:center; gap:8px;">
+    <div class="header-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
       <button class="pill-btn" id="analytics-toggle-chip" title="Toggle Analysis Charts"><span>📊 Analysis Charts</span></button>
       <button class="pill-btn pill-garp" id="bulk-garp-btn"><span>🤖 GARP Auto-Audit</span></button>
+      <button class="pill-btn pill-cues" id="push-supabase-btn" title="Push existing audited scores, quotes & fundamentals to Supabase immediately"><span>☁️ Push to Supabase</span></button>
       <span class="status" id="garp-audit-status" style="font-family:'SF Mono',monospace; font-size:11px; color:var(--ink-muted); margin-left:2px;"></span>
     </div>
   </div>
@@ -2367,6 +2368,7 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
     </div>
   </div>
 </div>
+
 <script src="supabase_client.js"></script>
 <script src="app.js"></script>
 </body>
