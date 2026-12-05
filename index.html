@@ -2369,6 +2369,31 @@
 
 <main class="app-shell">
 
+
+  <!-- Main Workspace Tabs: Daily Ledger vs. Supabase Deep Analytics -->
+  <div class="main-view-tabs" role="tablist" aria-label="Workspace Views">
+    <button type="button" class="view-tab-btn tab-daily active" id="tab-btn-daily" role="tab" aria-selected="true">📰 Daily Ledger</button>
+    <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Analytics Lab</button>
+  </div>
+
+  <div id="supabase-analytics-tab" class="sb-lab-shell" style="display: none;" role="tabpanel">
+    <div class="sb-lab-header">
+      <div class="sb-lab-title">
+        <span>✦ Supabase Historical &amp; Quarterly Analytics</span>
+        <span class="sb-gold-pill">FY Quarters · Debt · Momentum</span>
+      </div>
+      <div class="sb-toolbar" style="margin-bottom:0;">
+        <select id="sb-stock-select" class="sb-select" aria-label="Select stock for Supabase analysis">
+          <option value="">All Portfolio Overview</option>
+        </select>
+        <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
+      </div>
+    </div>
+    <div id="sb-analytics-body">
+      <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
+    </div>
+  </div>
+
   <!-- Slim Sync & Status Strip -->
   <div class="sync-strip">
     <div class="sync-group">
