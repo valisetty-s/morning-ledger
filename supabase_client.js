@@ -134,8 +134,12 @@
         }
 
         const pegVal = fund ? (fund.pegRatio != null ? fund.pegRatio : fund.peg_ratio) : null;
+        const debtEqVal = fund
+          ? (fund.debt_to_equity != null ? Number(fund.debt_to_equity) : (fund.debt_ratio != null ? Number((Number(fund.debt_ratio) * 100).toFixed(2)) : null))
+          : null;
         const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
 
+        // 1. Daily Snapshot record
         dailyRecords.push({
           ticker: cleanT,
           snapshot_date: todayStr,
@@ -156,6 +160,7 @@
           trend: trend,
           garp_score: garpScore,
           action_signal: signalLabel,
+          debt_to_equity: debtEqVal,
           cfo_to_ebitda: fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null,
           cwip_ratio: fund && fund.cwip_ratio != null ? Number(fund.cwip_ratio) : null,
           fixed_asset_ratio: fund && fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
@@ -164,6 +169,7 @@
           created_at: createdAtIst
         });
 
+        // 2. Quarterly Records (Screener returns quarterly_records; support quarters fallback too)
         const qSourceList = (fund && Array.isArray(fund.quarterly_records) && fund.quarterly_records.length > 0)
           ? fund.quarterly_records
           : ((fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) ? fund.quarters : []);
@@ -211,7 +217,7 @@
       }
     },
 
-    async syncSingleStock(ticker, garpScore) {
+async syncSingleStock(ticker, garpScore) {
       const cleanT = cleanSym(ticker);
       const scores = getActiveSavedScores();
       if (garpScore != null) {
