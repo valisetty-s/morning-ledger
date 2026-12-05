@@ -81,6 +81,15 @@
       const createdAtIst = nowIstIso();
 
       const dailyRecords = [];
+      function clampNum62(val) {
+        if (val == null || val === '') return null;
+        const n = Number(val);
+        if (!Number.isFinite(n)) return null;
+        if (n > 9999.99) return 9999.99;
+        if (n < -9999.99) return -9999.99;
+        return Number(n.toFixed(2));
+      }
+
       const quarterlyRecords = [];
 
       for (const row of effectiveStocks) {
@@ -155,21 +164,17 @@
           created_at: createdAtIst
         });
 
-// 2. Quarterly Records (from Screener quarterly_records array)
-        const qList = Array.isArray(fund && fund.quarterly_records)
-          ? fund.quarterly_records
-          : (Array.isArray(fund && fund.quarters) ? fund.quarters : []);
-
-        if (qList.length > 0) {
-          qList.forEach(qr => {
+        // 2. Quarterly Records (if Screener returned structured quarters array)
+        if (fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) {
+          fund.quarters.forEach(qr => {
             if (qr.quarter_period) {
               quarterlyRecords.push({
                 ticker: cleanT,
                 quarter_period: qr.quarter_period,
-                revenue_growth_yoy: qr.revenue_growth_yoy != null ? Number(qr.revenue_growth_yoy) : null,
-                pat_growth_yoy: qr.pat_growth_yoy != null ? Number(qr.pat_growth_yoy) : null,
-                opm_pct: qr.opm_pct != null ? Number(qr.opm_pct) : null,
-                roce_pct: qr.roce_pct != null ? Number(qr.roce_pct) : null,
+                revenue_growth_yoy: clampNum62(qr.revenue_growth_yoy),
+                pat_growth_yoy: clampNum62(qr.pat_growth_yoy),
+                opm_pct: clampNum62(qr.opm_pct),
+                roce_pct: clampNum62(qr.roce_pct),
                 order_book_cr: null,
                 book_to_bill: null,
                 reported_date: todayStr,

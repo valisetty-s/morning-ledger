@@ -578,8 +578,7 @@ function init() {
       try {
         const res = await window.SupabaseSyncEngine.pushExistingToSupabase();
         if (res && res.status === 'success') {
-          const qText = res.quarterly_count ? ` + ${res.quarterly_count} Qtrs` : '';
-          pushSupabaseBtn.innerHTML = `<span>✓ Pushed (${res.count || 0}${qText})</span>`;
+          pushSupabaseBtn.innerHTML = `<span>✓ Pushed (${res.count || 0})</span>`;
         } else {
           pushSupabaseBtn.innerHTML = `<span>⚠ Push Failed</span>`;
         }
@@ -588,7 +587,7 @@ function init() {
       } finally {
         pushSupabaseBtn.classList.remove('spinning');
         pushSupabaseBtn.disabled = false;
-        setTimeout(() => { pushSupabaseBtn.innerHTML = origHtml; }, 4000);
+        setTimeout(() => { pushSupabaseBtn.innerHTML = origHtml; }, 3500);
       }
     });
   }
@@ -642,6 +641,16 @@ function init() {
   }
 
   pullDailyGlobalCuesOnce();
+
+  const tabDailyBtn = document.getElementById('tab-btn-daily');
+  const tabSbBtn = document.getElementById('tab-btn-supabase');
+  const sbStockSel = document.getElementById('sb-stock-select');
+  const sbReloadBtn = document.getElementById('sb-reload-btn');
+  if (tabDailyBtn) tabDailyBtn.addEventListener('click', () => setActiveWorkspaceTab('daily'));
+  if (tabSbBtn) tabSbBtn.addEventListener('click', () => setActiveWorkspaceTab('supabase'));
+  if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
+  if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
+
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -4453,6 +4462,373 @@ function updateLiveGarpScore() {
     scoreEl.style.color = '#A4453A';
     labelEl.textContent = 'PRUNE_GTT_EXIT';
   }
+}
+
+
+/* ==========================================================================
+   SUPABASE ANALYTICS TAB (LIGHT PURPLE & GOLD THEME + CHARTS + INSIGHTS)
+   ========================================================================== */
+let sbAnalyticsCache = null;
+
+function setActiveWorkspaceTab(tabName) {
+  const dailyBtn = document.getElementById('tab-btn-daily');
+  const sbBtn = document.getElementById('tab-btn-supabase');
+  const sbTabEl = document.getElementById('supabase-analytics-tab');
+  const dailyContainers = [
+    document.querySelector('.sync-strip'),
+    document.getElementById('garp-progress-wrap'),
+    document.getElementById('global-cues-container'),
+    document.getElementById('lookup-result'),
+    document.getElementById('mc-market-open-summary'),
+    document.getElementById('action-radar-container'),
+    document.getElementById('portfolio-analytics-container'),
+    document.getElementById('portfolio-drilldown-container'),
+    document.querySelector('.controls-card'),
+    document.getElementById('filterHint'),
+    document.getElementById('trendHint'),
+    document.getElementById('filterCountBar'),
+    document.getElementById('holdings-list-filter-bar'),
+    document.getElementById('content')
+  ];
+
+  const isSupabase = tabName === 'supabase';
+  if (dailyBtn) {
+    dailyBtn.classList.toggle('active', !isSupabase);
+    dailyBtn.setAttribute('aria-selected', String(!isSupabase));
+  }
+  if (sbBtn) {
+    sbBtn.classList.toggle('active', isSupabase);
+    sbBtn.setAttribute('aria-selected', String(isSupabase));
+  }
+  if (sbTabEl) {
+    sbTabEl.style.display = isSupabase ? 'block' : 'none';
+  }
+
+  dailyContainers.forEach(el => {
+    if (!el) return;
+    if (el.id === 'portfolio-analytics-container' || el.id === 'portfolio-drilldown-container' || el.id === 'global-cues-container' || el.id === 'mc-market-open-summary' || el.id === 'garp-progress-wrap') {
+      if (isSupabase) el.style.display = 'none';
+      return;
+    }
+    el.style.display = isSupabase ? 'none' : '';
+  });
+
+  if (isSupabase) {
+    loadAndRenderSupabaseLab(false);
+  }
+}
+
+async function loadAndRenderSupabaseLab(forceReload = false) {
+  const bodyEl = document.getElementById('sb-analytics-body');
+  const selectEl = document.getElementById('sb-stock-select');
+  if (!bodyEl) return;
+
+  const backendUrl = getBackendUrl();
+  if (!backendUrl) {
+    bodyEl.innerHTML = `<div class="quiet" style="color:var(--rose);">Backend URL not configured in Settings.</div>`;
+    return;
+  }
+
+  if (!sbAnalyticsCache || forceReload) {
+    bodyEl.innerHTML = `<div class="quiet">Loading snapshots &amp; quarterly fundamentals from Supabase…</div>`;
+    try {
+      const resp = await fetch(`${backendUrl}/api/supabase/analytics`);
+      const data = await resp.json();
+      if (!resp.ok || data.status !== 'success') {
+        bodyEl.innerHTML = `<div class="quiet" style="color:var(--rose);">Could not load Supabase analytics: ${escapeHtml(data.error || 'Server error')}</div>`;
+        return;
+      }
+      sbAnalyticsCache = {
+        snapshots: Array.isArray(data.snapshots) ? data.snapshots : [],
+        quarters: Array.isArray(data.quarters) ? data.quarters : []
+      };
+    } catch (e) {
+      bodyEl.innerHTML = `<div class="quiet" style="color:var(--rose);">Network error loading Supabase analytics: ${escapeHtml(String(e))}</div>`;
+      return;
+    }
+  }
+
+  const stocks = Store.getStocks() || [];
+  if (selectEl) {
+    const prevVal = selectEl.value;
+    const opts = ['<option value="">All Stocks — Portfolio Leaderboard</option>'];
+    stocks.forEach(([sym, comp]) => {
+      const clean = getCleanTicker(sym).toUpperCase();
+      opts.push(`<option value="${escapeHtml(clean)}">${escapeHtml(clean)} — ${escapeHtml(comp)}</option>`);
+    });
+    selectEl.innerHTML = opts.join('');
+    if (prevVal) selectEl.value = prevVal;
+  }
+
+  renderSupabaseLabView(selectEl ? selectEl.value : '');
+}
+
+function renderBarRows(items, maxAbsVal, colorClass, unitSuffix = '') {
+  if (!items || items.length === 0) {
+    return `<div class="quiet">No data points available for this metric yet.</div>`;
+  }
+  const denom = maxAbsVal > 0 ? maxAbsVal : 1;
+  return `<div class="sb-bar-chart">${items.map(it => {
+    const num = Number(it.value);
+    const isValid = !Number.isNaN(num) && Number.isFinite(num);
+    const pct = isValid ? Math.min(100, Math.max(4, (Math.abs(num) / denom) * 100)) : 0;
+    const cls = isValid && num < 0 ? 'sb-bar-fill-neg' : colorClass;
+    const displayVal = isValid ? `${num > 0 && unitSuffix === '%' ? '+' : ''}${num.toFixed(1)}${unitSuffix}` : '—';
+    return `
+      <div class="sb-bar-row">
+        <span class="sb-bar-lbl">${escapeHtml(it.label)}</span>
+        <div class="sb-bar-track"><div class="${cls}" style="width:${pct.toFixed(1)}%;"></div></div>
+        <span class="sb-bar-val">${escapeHtml(displayVal)}</span>
+      </div>
+    `;
+  }).join('')}</div>`;
+}
+
+function renderSupabaseLabView(selectedTicker) {
+  const bodyEl = document.getElementById('sb-analytics-body');
+  if (!bodyEl || !sbAnalyticsCache) return;
+
+  const { snapshots, quarters } = sbAnalyticsCache;
+  const stocks = Store.getStocks() || [];
+  const fundMap = new Map();
+  stocks.forEach(([sym]) => {
+    const clean = getCleanTicker(sym).toUpperCase();
+    const f = getCachedFundamentals(clean);
+    if (f) fundMap.set(clean, f);
+  });
+
+  // Deduplicate latest snapshot per ticker
+  const latestSnapByTicker = new Map();
+  snapshots.forEach(row => {
+    const t = String(row.ticker || '').toUpperCase();
+    if (t && !latestSnapByTicker.has(t)) {
+      latestSnapByTicker.set(t, row);
+    }
+  });
+
+  if (selectedTicker) {
+    const t = selectedTicker.toUpperCase();
+    const stockQuarters = quarters
+      .filter(q => String(q.ticker || '').toUpperCase() === t)
+      .sort((a, b) => String(a.quarter_period).localeCompare(String(b.quarter_period)));
+    const stockSnaps = snapshots
+      .filter(s => String(s.ticker || '').toUpperCase() === t)
+      .sort((a, b) => String(a.snapshot_date).localeCompare(String(b.snapshot_date)));
+    const latestSnap = latestSnapByTicker.get(t) || {};
+    const localFund = fundMap.get(t) || {};
+
+    const debtPct = latestSnap.fixed_asset_ratio != null
+      ? Number((Number(latestSnap.fixed_asset_ratio) * 100).toFixed(1))
+      : (localFund.debt_to_equity != null ? Number(localFund.debt_to_equity) : (localFund.debt_ratio != null ? Number((Number(localFund.debt_ratio) * 100).toFixed(1)) : 0));
+
+    const patBarItems = stockQuarters.map(q => ({
+      label: q.quarter_period,
+      value: q.pat_growth_yoy != null ? Number(q.pat_growth_yoy) : 0
+    }));
+    const revBarItems = stockQuarters.map(q => ({
+      label: q.quarter_period,
+      value: q.revenue_growth_yoy != null ? Number(q.revenue_growth_yoy) : 0
+    }));
+    const opmBarItems = stockQuarters.map(q => ({
+      label: q.quarter_period,
+      value: q.opm_pct != null ? Number(q.opm_pct) : 0
+    }));
+    const priceBarItems = stockSnaps.slice(-10).map(s => ({
+      label: String(s.snapshot_date || '').slice(5),
+      value: s.ltp != null ? Number(s.ltp) : 0
+    }));
+
+    const maxPat = Math.max(25, ...patBarItems.map(x => Math.abs(x.value)));
+    const maxRev = Math.max(25, ...revBarItems.map(x => Math.abs(x.value)));
+    const maxOpm = Math.max(25, ...opmBarItems.map(x => Math.abs(x.value)));
+    const maxPrice = Math.max(100, ...priceBarItems.map(x => Math.abs(x.value)));
+
+    // Analytical commentary for single stock
+    const insights = [];
+    const avgPat = patBarItems.length ? (patBarItems.reduce((a, b) => a + b.value, 0) / patBarItems.length) : null;
+    const avgRev = revBarItems.length ? (revBarItems.reduce((a, b) => a + b.value, 0) / revBarItems.length) : null;
+    if (avgPat != null && avgRev != null) {
+      if (avgPat > avgRev + 5) {
+        insights.push(`<strong>Operating Leverage:</strong> Average quarterly PAT growth (${avgPat.toFixed(1)}%) outpaces revenue growth (${avgRev.toFixed(1)}%), signaling margin expansion or operating scale.`);
+      } else if (avgRev > avgPat + 8) {
+        insights.push(`<strong>Margin Compression Watch:</strong> Revenue growth (${avgRev.toFixed(1)}%) is running ahead of PAT growth (${avgPat.toFixed(1)}%), indicating cost or pricing pressure.`);
+      } else {
+        insights.push(`<strong>Balanced Growth:</strong> Quarterly sales (${avgRev.toFixed(1)}%) and profit (${avgPat.toFixed(1)}%) growth are tracking in tandem.`);
+      }
+    }
+    if (latestSnap.dist_200d_pct != null) {
+      const d200 = Number(latestSnap.dist_200d_pct);
+      insights.push(d200 >= 0
+        ? `<strong>Trend Positioning:</strong> Trading <strong>+${d200.toFixed(1)}%</strong> above its 200-DMA (${latestSnap.trend || 'uptrend'}).`
+        : `<strong>Mean-Reversion Watch:</strong> Trading <strong>${d200.toFixed(1)}%</strong> below its 200-DMA — watch for base formation before aggressive sizing.`);
+    }
+    if (latestSnap.cfo_to_ebitda != null) {
+      const cfoPct = Math.round(Number(latestSnap.cfo_to_ebitda) * 100);
+      insights.push(`<strong>Cash Conversion:</strong> 3-Yr CFO/EBITDA stands at <strong>${cfoPct}%</strong> alongside capital/debt intensity gauge of <strong>${debtPct.toFixed(1)}%</strong>.`);
+    }
+    if (!insights.length) {
+      insights.push(`Push latest fundamentals and snapshots to Supabase to generate richer multi-quarter trend commentary for <strong>${escapeHtml(t)}</strong>.`);
+    }
+
+    const qRowsHtml = stockQuarters.length
+      ? stockQuarters.slice().reverse().map(q => `
+          <tr>
+            <td><strong>${escapeHtml(q.quarter_period)}</strong></td>
+            <td>${q.revenue_growth_yoy != null ? `${Number(q.revenue_growth_yoy).toFixed(1)}%` : '—'}</td>
+            <td>${q.pat_growth_yoy != null ? `${Number(q.pat_growth_yoy).toFixed(1)}%` : '—'}</td>
+            <td>${q.opm_pct != null ? `${Number(q.opm_pct).toFixed(1)}%` : '—'}</td>
+            <td>${q.roce_pct != null ? `${Number(q.roce_pct).toFixed(1)}%` : '—'}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No quarterly rows found in Supabase for ${escapeHtml(t)} yet.</td></tr>`;
+
+    bodyEl.innerHTML = `
+      <div class="sb-kpi-grid">
+        <div class="sb-kpi-box gold-accent">
+          <div class="sb-kpi-lbl">Latest LTP</div>
+          <div class="sb-kpi-val">${latestSnap.ltp != null ? `₹${Number(latestSnap.ltp).toFixed(2)}` : '—'}</div>
+        </div>
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">GARP Score</div>
+          <div class="sb-kpi-val">${latestSnap.garp_score != null ? `${latestSnap.garp_score}/100` : '—'}</div>
+        </div>
+        <div class="sb-kpi-box gold-accent">
+          <div class="sb-kpi-lbl">Asset / Debt Ratio %</div>
+          <div class="sb-kpi-val">${debtPct.toFixed(1)}%</div>
+        </div>
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">Dist vs 200-DMA</div>
+          <div class="sb-kpi-val">${latestSnap.dist_200d_pct != null ? `${Number(latestSnap.dist_200d_pct) > 0 ? '+' : ''}${Number(latestSnap.dist_200d_pct).toFixed(1)}%` : '—'}</div>
+        </div>
+      </div>
+
+      <div class="sb-insight-box">
+        <div class="sb-insight-head">✦ Analytical Takeaways — ${escapeHtml(t)}</div>
+        <ul class="sb-insight-list">${insights.map(line => `<li>${line}</li>`).join('')}</ul>
+      </div>
+
+      <div class="sb-charts-grid">
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Quarterly PAT Growth (YoY %)</span><span class="sb-chart-sub">Gold Bars</span></div>
+          ${renderBarRows(patBarItems, maxPat, 'sb-bar-fill-gold', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Quarterly Revenue Growth (YoY %)</span><span class="sb-chart-sub">Lilac Bars</span></div>
+          ${renderBarRows(revBarItems, maxRev, 'sb-bar-fill-lilac', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Quarterly OPM % Trajectory</span><span class="sb-chart-sub">Gold Bars</span></div>
+          ${renderBarRows(opmBarItems, maxOpm, 'sb-bar-fill-gold', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Recent Daily Snapshot Price (₹)</span><span class="sb-chart-sub">Lilac Bars</span></div>
+          ${renderBarRows(priceBarItems, maxPrice, 'sb-bar-fill-lilac', '')}
+        </div>
+      </div>
+
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>FY Quarter</th>
+              <th>Rev YoY %</th>
+              <th>PAT YoY %</th>
+              <th>OPM %</th>
+              <th>ROCE %</th>
+            </tr>
+          </thead>
+          <tbody>${qRowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  // Portfolio-wide Supabase Overview when no single ticker is selected
+  const allSnaps = Array.from(latestSnapByTicker.values());
+  const topGarpBars = [...allSnaps]
+    .filter(s => s.garp_score != null)
+    .sort((a, b) => Number(b.garp_score) - Number(a.garp_score))
+    .slice(0, 10)
+    .map(s => ({ label: s.ticker, value: Number(s.garp_score) }));
+
+  const capexIntensityBars = [...allSnaps]
+    .filter(s => s.fixed_asset_ratio != null)
+    .sort((a, b) => Number(b.fixed_asset_ratio) - Number(a.fixed_asset_ratio))
+    .slice(0, 10)
+    .map(s => ({ label: s.ticker, value: Number((Number(s.fixed_asset_ratio) * 100).toFixed(1)) }));
+
+  // Latest quarter YoY PAT growth across stocks
+  const latestPatByTicker = new Map();
+  quarters.forEach(q => {
+    const sym = String(q.ticker || '').toUpperCase();
+    if (!sym || q.pat_growth_yoy == null) return;
+    if (!latestPatByTicker.has(sym)) {
+      latestPatByTicker.set(sym, Number(q.pat_growth_yoy));
+    }
+  });
+  const topPatBars = Array.from(latestPatByTicker.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([sym, val]) => ({ label: sym, value: val }));
+
+  const above200Count = allSnaps.filter(s => s.dist_200d_pct != null && Number(s.dist_200d_pct) >= 0).length;
+  const below200Count = allSnaps.filter(s => s.dist_200d_pct != null && Number(s.dist_200d_pct) < 0).length;
+  const dist200Bars = [
+    { label: 'Above 200D', value: above200Count },
+    { label: 'Below 200D', value: below200Count }
+  ];
+
+  const portfolioInsights = [
+    `<strong>Database Coverage:</strong> Tracking <strong>${allSnaps.length}</strong> unique stocks across <strong>${snapshots.length}</strong> daily snapshot rows and <strong>${quarters.length}</strong> quarterly fundamental rows in Supabase.`,
+    `<strong>Long-Term Trend Breadth:</strong> <strong>${above200Count}</strong> stocks trade above their 200-DMA while <strong>${below200Count}</strong> trade below — use the stock selector above to inspect individual quarterly PAT/revenue growth and leverage.`,
+    `<strong>Capital Intensity vs. Compounding:</strong> Compare high-GARP compounders against asset-heavy/capex-intensive holdings to spot cyclical peak margins early.`
+  ];
+
+  bodyEl.innerHTML = `
+    <div class="sb-kpi-grid">
+      <div class="sb-kpi-box gold-accent">
+        <div class="sb-kpi-lbl">Tracked Stocks</div>
+        <div class="sb-kpi-val">${allSnaps.length}</div>
+      </div>
+      <div class="sb-kpi-box">
+        <div class="sb-kpi-lbl">Daily Snapshots</div>
+        <div class="sb-kpi-val">${snapshots.length}</div>
+      </div>
+      <div class="sb-kpi-box gold-accent">
+        <div class="sb-kpi-lbl">Quarterly Rows</div>
+        <div class="sb-kpi-val">${quarters.length}</div>
+      </div>
+      <div class="sb-kpi-box">
+        <div class="sb-kpi-lbl">Above 200-DMA</div>
+        <div class="sb-kpi-val">${above200Count} / ${allSnaps.length || 0}</div>
+      </div>
+    </div>
+
+    <div class="sb-insight-box">
+      <div class="sb-insight-head">✦ Portfolio-Level Supabase Synthesis</div>
+      <ul class="sb-insight-list">${portfolioInsights.map(line => `<li>${line}</li>`).join('')}</ul>
+    </div>
+
+    <div class="sb-charts-grid">
+      <div class="sb-chart-card">
+        <div class="sb-chart-title"><span>Top 10 GARP Scores</span><span class="sb-chart-sub">Gold Bars</span></div>
+        ${renderBarRows(topGarpBars, 100, 'sb-bar-fill-gold', '')}
+      </div>
+      <div class="sb-chart-card">
+        <div class="sb-chart-title"><span>Top Quarterly PAT Growth (YoY %)</span><span class="sb-chart-sub">Lilac Bars</span></div>
+        ${renderBarRows(topPatBars, Math.max(30, ...topPatBars.map(x => Math.abs(x.value))), 'sb-bar-fill-lilac', '%')}
+      </div>
+      <div class="sb-chart-card">
+        <div class="sb-chart-title"><span>Fixed Asset + CWIP Intensity (%)</span><span class="sb-chart-sub">Gold Bars</span></div>
+        ${renderBarRows(capexIntensityBars, Math.max(50, ...capexIntensityBars.map(x => Math.abs(x.value))), 'sb-bar-fill-gold', '%')}
+      </div>
+      <div class="sb-chart-card">
+        <div class="sb-chart-title"><span>200-DMA Trend Breadth</span><span class="sb-chart-sub">Stocks Count</span></div>
+        ${renderBarRows(dist200Bars, Math.max(1, above200Count, below200Count), 'sb-bar-fill-lilac', '')}
+      </div>
+    </div>
+  `;
 }
 
 checkKiteOAuthCallback();
