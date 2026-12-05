@@ -833,20 +833,100 @@ function renderPortfolioAnalytics() {
       });
     }
 
+    const renderRadarFilteredList = (categoryKey) => {
+      let listBox = document.getElementById('radar-filtered-stocks-box');
+      if (!listBox) {
+        listBox = document.createElement('div');
+        listBox.id = 'radar-filtered-stocks-box';
+        listBox.style.marginTop = '12px';
+        const bodyDiv = document.getElementById('action-radar-body');
+        if (bodyDiv) bodyDiv.appendChild(listBox);
+      }
+      if (!categoryKey) {
+        listBox.innerHTML = '';
+        return;
+      }
+
+      const matches = radarSource.filter(s => {
+        if (categoryKey === 'actionable-buys') {
+          const sig = getActionSignal(s, savedScores);
+          return sig && sig.type === 'buy';
+        }
+        if (categoryKey === 'actionable-exits') {
+          const sig = getActionSignal(s, savedScores);
+          return sig && sig.type === 'exit';
+        }
+        const f = getCachedFundamentals(getCleanTicker(s.ticker));
+        if (categoryKey === 'weak-cash') {
+          return f && f.cfo_to_ebitda != null && f.cfo_to_ebitda < 0.50;
+        }
+        if (categoryKey === 'active-cwip') {
+          return f && f.cwip_ratio != null && f.cwip_ratio >= 0.15;
+        }
+        return false;
+      });
+
+      const titleMap = {
+        'actionable-buys': '💎 Matching Buys',
+        'actionable-exits': '✂️ Matching Trim / Exits',
+        'weak-cash': '⚠️ Matching Weak Cash (<50% CFO/EBITDA)',
+        'active-cwip': '🏭 Matching Active CWIP (≥15%)'
+      };
+
+      const cardsHtml = matches.length
+        ? `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px;">${matches.map(m => {
+            const cleanM = getCleanTicker(m.ticker).toUpperCase();
+            const ltpTxt = m.quote && m.quote.last_price != null ? `₹${Number(m.quote.last_price).toFixed(2)}` : '—';
+            const chgTxt = m.quote && m.quote.change_pct != null ? `${m.quote.change_pct > 0 ? '+' : ''}${m.quote.change_pct}%` : '';
+            const scObj = savedScores[m.ticker] || savedScores[cleanM];
+            const scTxt = scObj && scObj.score != null ? `GARP ${scObj.score}` : 'GARP —';
+            return `<div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface-soft); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div style="font-family:'SF Mono',monospace; font-weight:800; font-size:12.5px; color:var(--ink);">${escapeHtml(cleanM)}</div>
+                <div style="font-size:11px; color:var(--ink-soft);">${escapeHtml(m.company || cleanM)}</div>
+              </div>
+              <div style="text-align:right; font-family:'SF Mono',monospace; font-size:11.5px;">
+                <div style="font-weight:800;">${ltpTxt} <span style="font-size:10.5px; color:var(--ink-soft);">${escapeHtml(chgTxt)}</span></div>
+                <div style="font-size:10.5px; color:var(--teal); font-weight:700;">${escapeHtml(scTxt)}</div>
+              </div>
+            </div>`;
+          }).join('')}</div>`
+        : `<div class="quiet">No stocks currently match this category.</div>`;
+
+      listBox.innerHTML = `<div style="padding:12px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12px; color:var(--ink);">${escapeHtml(titleMap[categoryKey] || 'Filtered Stocks')} (${matches.length})</strong>
+          <button type="button" id="radar-clear-filter-btn" style="background:none; border:none; color:var(--ink-soft); font-size:11px; font-weight:700; cursor:pointer;">✕ Clear</button>
+        </div>
+        ${cardsHtml}
+      </div>`;
+
+      const clrBtn = document.getElementById('radar-clear-filter-btn');
+      if (clrBtn) clrBtn.addEventListener('click', () => {
+        currentTrend = 'all';
+        currentFilter = 'all';
+        renderPortfolioAnalytics();
+      });
+    };
+
     const triggerTrend = (trendKey) => {
       const next = currentTrend === trendKey ? 'all' : trendKey;
+      currentTrend = next;
       const chip = document.querySelector(`.chip[data-trend="${next}"]`);
-      if (chip) chip.click();
+      if (chip) {
+        document.querySelectorAll('.chip[data-trend]').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+      }
       renderPortfolioAnalytics();
+      renderRadarFilteredList(next === 'all' ? null : next);
     };
     const triggerHoldingFilter = (filterKey) => {
       const next = currentFilter === filterKey ? 'all' : filterKey;
+      currentFilter = next;
       const sel = document.getElementById('filter-select');
-      if (sel) {
-        sel.value = next;
-        sel.dispatchEvent(new Event('change'));
-      }
+      if (sel) sel.value = next;
       renderPortfolioAnalytics();
+      renderRadarFilteredList(next === 'all' ? null : next);
     };
 
     const rBuys = document.getElementById('radar-buys');
@@ -1338,7 +1418,7 @@ function renderDrilldownTable(slice) {
     return `
       <tr style="border-bottom: 1px solid var(--rule); font-size: 12px;">
         <td style="padding: 8px 6px; font-weight: 700;">
-          <span style="font-family:'SF Mono',monospace; color:var(--ink);">${escapeHtml(item.ticker)}</span>
+          <button type="button" class="dd-open-supabase-stock" data-sb-ticker="${escapeHtml(cleanT)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; font-family:'SF Mono',monospace; font-weight:800; color:var(--teal); text-decoration:underline;" title="Open ${escapeHtml(cleanT)} in Supabase Lab">${escapeHtml(item.ticker)}</button>
           <div style="font-size: 11px; font-weight: 400; color:var(--ink-soft); font-family: -apple-system, sans-serif;">${escapeHtml(item.company)}</div>
         </td>
         <td style="padding: 8px 6px; font-family:'SF Mono',monospace; text-align: center;">${item.qty}</td>
@@ -1397,6 +1477,26 @@ function renderDrilldownTable(slice) {
   if (closeBtn) closeBtn.addEventListener('click', () => {
     drilldownContainer.style.display = 'none';
     selectedSliceKey = null;
+  });
+
+  drilldownContainer.querySelectorAll('.dd-open-supabase-stock').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const targetSym = (btn.dataset.sbTicker || '').trim().toUpperCase();
+      if (!targetSym) return;
+      setActiveWorkspaceTab('supabase');
+      await loadAndRenderSupabaseLab(false);
+      const selEl = document.getElementById('sb-stock-select');
+      if (selEl) {
+        if (!Array.from(selEl.options).some(o => o.value === targetSym)) {
+          const opt = document.createElement('option');
+          opt.value = targetSym;
+          opt.textContent = targetSym;
+          selEl.appendChild(opt);
+        }
+        selEl.value = targetSym;
+        renderSupabaseLabView(targetSym);
+      }
+    });
   });
 
   drilldownContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1871,8 +1971,13 @@ async function fetchLatestPrices() {
     
     renderPortfolioAnalytics();
 
-    // Auto-trigger GARP Audit immediately after prices finish loading
-    runBulkGarpAudit();
+    // Only auto-trigger GARP Audit if never audited or > 1 hour since last audit
+    const lastAuditIso = localStorage.getItem('ml_last_garp_audit');
+    const oneHourMs = 60 * 60 * 1000;
+    const isAuditFreshWithinHour = lastAuditIso && !isNaN(new Date(lastAuditIso).getTime()) && ((Date.now() - new Date(lastAuditIso).getTime()) < oneHourMs);
+    if (!isAuditFreshWithinHour) {
+      runBulkGarpAudit();
+    }
   } catch (e) {
     if (priceBtn) priceBtn.classList.remove('spinning');
     
@@ -4204,17 +4309,18 @@ async function runBulkGarpAudit() {
     }
   }
 
-  // Order by audit priority: (0) uncached fundamentals -> (1) core/Top30/high-value -> (2) older cache -> (3) fresh cache
-  const stocks = [...Store.getStocks()].sort((a, b) => {
-    const rankA = getAuditPriorityRank(a, newsMap);
-    const rankB = getAuditPriorityRank(b, newsMap);
-    if (rankA !== rankB) return rankA - rankB;
-    const valA = (Number(a[3]) || 0) * ((newsMap.get(a[0]) && newsMap.get(a[0]).quote && newsMap.get(a[0]).quote.last_price) || Number(a[4]) || 0);
-    const valB = (Number(b[3]) || 0) * ((newsMap.get(b[0]) && newsMap.get(b[0]).quote && newsMap.get(b[0]).quote.last_price) || Number(b[4]) || 0);
-    return valB - valA;
-  });
-
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+  const rawStocks = Store.getStocks();
+  const hasNullGarp = (sym) => {
+    const clean = getCleanTicker(sym);
+    const sObj = savedScores[sym] || savedScores[clean];
+    return !sObj || sObj.score == null || Number.isNaN(Number(sObj.score));
+  };
+
+  // Start with stocks having NULL GARP score first, then continue in chronological/list order
+  const nullGarpStocks = rawStocks.filter(([sym]) => hasNullGarp(sym));
+  const scoredStocks = rawStocks.filter(([sym]) => !hasNullGarp(sym));
+  const stocks = [...nullGarpStocks, ...scoredStocks];
 
   let failedCount = 0;
   let consecutiveFails = 0;

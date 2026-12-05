@@ -161,6 +161,7 @@
           cwip_ratio: fund && fund.cwip_ratio != null ? Number(fund.cwip_ratio) : null,
           fixed_asset_ratio: fund && fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
           promoter_pledge_pct: pledgeVal != null ? Number(pledgeVal) : null,
+          last_garp_audit_time: garpScore != null ? createdAtIst : null,
           created_at: createdAtIst
         });
 
@@ -179,8 +180,8 @@
                 pat_growth_yoy: clampNum62(qr.pat_growth_yoy),
                 opm_pct: clampNum62(qr.opm_pct),
                 roce_pct: clampNum62(qr.roce_pct),
-                order_book_cr: null,
-                book_to_bill: null,
+                order_book_cr: (fund && fund.order_book_cr != null) ? Number(fund.order_book_cr) : (qr.order_book_cr != null ? Number(qr.order_book_cr) : null),
+                book_to_bill: (fund && fund.book_to_bill != null) ? Number(fund.book_to_bill) : (qr.book_to_bill != null ? Number(qr.book_to_bill) : null),
                 reported_date: todayStr,
                 created_at: createdAtIst
               });
