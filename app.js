@@ -4262,6 +4262,10 @@ async function runBulkGarpAudit() {
   isBulkGarpRunning = false;
   renderContent();
   renderPortfolioAnalytics();
+  // Safe non-blocking trigger for daily history
+  if (window.SupabaseSyncEngine && typeof window.SupabaseSyncEngine.syncAuditResults === 'function') {
+     window.SupabaseSyncEngine.syncAuditResults(stocks, savedScores);
+  }
 }
 
 /* ==========================================================================
