@@ -4473,6 +4473,11 @@ document.addEventListener('click', (e) => {
         renderPortfolioAnalytics();
       }
 
+      // Immediately push updated single-stock score to Supabase
+      if (window.SupabaseSyncEngine && typeof window.SupabaseSyncEngine.syncSingleStock === 'function') {
+        window.SupabaseSyncEngine.syncSingleStock(activeGarpTicker, computed.score);
+      }
+
       garpRefreshBtn.disabled = false;
       garpRefreshBtn.textContent = '🔄 Refresh';
     })();
@@ -4535,6 +4540,11 @@ document.addEventListener('click', (e) => {
     }
     if (typeof renderPortfolioAnalytics === 'function') {
       renderPortfolioAnalytics();
+    }
+
+    // Immediately push manual edit score & gates to Supabase
+    if (window.SupabaseSyncEngine && typeof window.SupabaseSyncEngine.syncSingleStock === 'function') {
+      window.SupabaseSyncEngine.syncSingleStock(activeGarpTicker, total);
     }
   }
 });
@@ -4851,6 +4861,22 @@ function renderSupabaseLabView(selectedTicker) {
         <div class="sb-kpi-box">
           <div class="sb-kpi-lbl">Dist vs 200-DMA</div>
           <div class="sb-kpi-val">${latestSnap.dist_200d_pct != null ? `${Number(latestSnap.dist_200d_pct) > 0 ? '+' : ''}${Number(latestSnap.dist_200d_pct).toFixed(1)}%` : '—'}</div>
+        </div>
+      </div>
+
+      <!-- DMA Trend Indicators -->
+      <div class="sb-kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px;">
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">20-DMA (Short-Term)</div>
+          <div class="sb-kpi-val" style="font-size:16px;">${latestSnap.dma_20 != null ? `₹${Number(latestSnap.dma_20).toFixed(1)}` : (localFund.dma_20 != null ? `₹${Number(localFund.dma_20).toFixed(1)}` : '—')}</div>
+        </div>
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">50-DMA (Medium-Term)</div>
+          <div class="sb-kpi-val" style="font-size:16px;">${latestSnap.dma_50 != null ? `₹${Number(latestSnap.dma_50).toFixed(1)}` : (localFund.dma_50 != null ? `₹${Number(localFund.dma_50).toFixed(1)}` : '—')}</div>
+        </div>
+        <div class="sb-kpi-box gold-accent">
+          <div class="sb-kpi-lbl">200-DMA (Structural)</div>
+          <div class="sb-kpi-val" style="font-size:16px;">${latestSnap.dma_200 != null ? `₹${Number(latestSnap.dma_200).toFixed(1)}` : (localFund.dma_200 != null ? `₹${Number(localFund.dma_200).toFixed(1)}` : '—')}</div>
         </div>
       </div>
 

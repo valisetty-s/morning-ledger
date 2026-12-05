@@ -136,7 +136,6 @@
         const pegVal = fund ? (fund.pegRatio != null ? fund.pegRatio : fund.peg_ratio) : null;
         const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
 
-        // 1. Daily Snapshot record
         dailyRecords.push({
           ticker: cleanT,
           snapshot_date: todayStr,
@@ -165,7 +164,6 @@
           created_at: createdAtIst
         });
 
-        // 2. Quarterly Records (Screener returns quarterly_records; support quarters fallback too)
         const qSourceList = (fund && Array.isArray(fund.quarterly_records) && fund.quarterly_records.length > 0)
           ? fund.quarterly_records
           : ((fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) ? fund.quarters : []);
@@ -211,6 +209,19 @@
         console.warn('[SupabaseSync] Error sending snapshot:', err);
         return { status: 'error', error: err && err.message ? err.message : String(err) };
       }
+    },
+
+    async syncSingleStock(ticker, garpScore) {
+      const cleanT = cleanSym(ticker);
+      const scores = getActiveSavedScores();
+      if (garpScore != null) {
+        scores[cleanT] = { score: Number(garpScore) };
+        scores[ticker] = { score: Number(garpScore) };
+      }
+      const stocks = getActiveStocksList();
+      const match = stocks.find(([sym]) => cleanSym(sym) === cleanT || sym.toUpperCase() === ticker.toUpperCase());
+      const stockRow = match || [cleanT, cleanT, 'Watch', 0, 0];
+      return this.syncAuditResults([stockRow], scores);
     },
 
     async pushExistingToSupabase() {
