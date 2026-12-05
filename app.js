@@ -4310,9 +4310,31 @@ async function runBulkGarpAudit() {
   }
 
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+  const dbScoredSet = new Set();
+  const dbNullSet = new Set();
+  try {
+    const aResp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10`);
+    const aData = await aResp.json();
+    if (aResp.ok && aData.status === 'success' && Array.isArray(aData.snapshots)) {
+      const seenT = new Set();
+      for (const row of aData.snapshots) {
+        const t = getCleanTicker(row.ticker || '').toUpperCase();
+        if (!t || seenT.has(t)) continue;
+        seenT.add(t);
+        if (row.garp_score == null || Number.isNaN(Number(row.garp_score))) {
+          dbNullSet.add(t);
+        } else {
+          dbScoredSet.add(t);
+        }
+      }
+    }
+  } catch (e) {}
+
   const rawStocks = Store.getStocks();
   const hasNullGarp = (sym) => {
-    const clean = getCleanTicker(sym);
+    const clean = getCleanTicker(sym).toUpperCase();
+    if (dbNullSet.has(clean)) return true;
+    if (dbScoredSet.has(clean)) return false;
     const sObj = savedScores[sym] || savedScores[clean];
     return !sObj || sObj.score == null || Number.isNaN(Number(sObj.score));
   };
