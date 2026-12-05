@@ -44,12 +44,8 @@
       const effectiveStocks = Array.isArray(stocksList) && stocksList.length > 0 ? stocksList : getActiveStocksList();
       const scores = (savedScores && typeof savedScores === 'object') ? savedScores : getActiveSavedScores();
 
-      if (!backendUrl) {
-        return { status: 'error', error: 'Backend URL is not configured in Settings.' };
-      }
-      if (!Array.isArray(effectiveStocks) || effectiveStocks.length === 0) {
-        return { status: 'error', error: 'No stocks found to push.' };
-      }
+      if (!backendUrl) return { status: 'error', error: 'Backend URL not configured' };
+      if (!Array.isArray(effectiveStocks) || effectiveStocks.length === 0) return { status: 'error', error: 'No stocks found' };
 
       const cache = getActiveNewsCache();
       const resultsMap = new Map();
@@ -68,7 +64,8 @@
         day: '2-digit'
       }).format(new Date());
 
-      const records = [];
+      const dailyRecords = [];
+      const quarterlyRecords = [];
 
       for (const row of effectiveStocks) {
         const ticker = row[0];
@@ -114,7 +111,8 @@
         const pegVal = fund ? (fund.pegRatio != null ? fund.pegRatio : fund.peg_ratio) : null;
         const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
 
-        records.push({
+        // 1. Daily Snapshot record
+        dailyRecords.push({
           ticker: cleanT,
           snapshot_date: todayStr,
           company: company || cleanT,
@@ -139,21 +137,44 @@
           fixed_asset_ratio: fund && fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
           promoter_pledge_pct: pledgeVal != null ? Number(pledgeVal) : null
         });
+
+        // 2. Quarterly Records (if Screener returned structured quarters array)
+        if (fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) {
+          fund.quarters.forEach(qr => {
+            if (qr.quarter_period) {
+              quarterlyRecords.push({
+                ticker: cleanT,
+                quarter_period: qr.quarter_period,
+                revenue_growth_yoy: qr.revenue_growth_yoy != null ? Number(qr.revenue_growth_yoy) : null,
+                pat_growth_yoy: qr.pat_growth_yoy != null ? Number(qr.pat_growth_yoy) : null,
+                opm_pct: qr.opm_pct != null ? Number(qr.opm_pct) : null,
+                roce_pct: qr.roce_pct != null ? Number(qr.roce_pct) : null,
+                order_book_cr: null,
+                book_to_bill: null,
+                reported_date: todayStr
+              });
+            }
+          });
+        }
       }
 
       try {
-        console.log(`[SupabaseSync] Sending ${records.length} records to /api/supabase/snapshot...`);
+        console.log(`[SupabaseSync] Sending ${dailyRecords.length} daily snapshots & ${quarterlyRecords.length} quarterly records...`);
         const resp = await fetch(`${backendUrl}/api/supabase/snapshot`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ records })
+          body: JSON.stringify({ records: dailyRecords, quarterly_records: quarterlyRecords })
         });
         const resData = await resp.json();
         console.log('[SupabaseSync] Response:', resData);
         if (!resp.ok) {
           return { status: 'error', error: resData.error || `HTTP ${resp.status}` };
         }
-        return resData;
+        return {
+          status: 'success',
+          count: dailyRecords.length,
+          quarterly_count: quarterlyRecords.length
+        };
       } catch (err) {
         console.warn('[SupabaseSync] Error sending snapshot:', err);
         return { status: 'error', error: err && err.message ? err.message : String(err) };

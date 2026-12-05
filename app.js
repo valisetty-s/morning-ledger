@@ -578,7 +578,8 @@ function init() {
       try {
         const res = await window.SupabaseSyncEngine.pushExistingToSupabase();
         if (res && res.status === 'success') {
-          pushSupabaseBtn.innerHTML = `<span>✓ Pushed (${res.count || 0})</span>`;
+          const qText = res.quarterly_count ? ` + ${res.quarterly_count} Qtrs` : '';
+          pushSupabaseBtn.innerHTML = `<span>✓ Pushed (${res.count || 0}${qText})</span>`;
         } else {
           pushSupabaseBtn.innerHTML = `<span>⚠ Push Failed</span>`;
         }
@@ -587,7 +588,7 @@ function init() {
       } finally {
         pushSupabaseBtn.classList.remove('spinning');
         pushSupabaseBtn.disabled = false;
-        setTimeout(() => { pushSupabaseBtn.innerHTML = origHtml; }, 3500);
+        setTimeout(() => { pushSupabaseBtn.innerHTML = origHtml; }, 4000);
       }
     });
   }
