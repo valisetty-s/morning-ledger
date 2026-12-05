@@ -164,9 +164,13 @@
           created_at: createdAtIst
         });
 
-        // 2. Quarterly Records (if Screener returned structured quarters array)
-        if (fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) {
-          fund.quarters.forEach(qr => {
+        // 2. Quarterly Records (Screener returns quarterly_records; support quarters fallback too)
+        const qSourceList = (fund && Array.isArray(fund.quarterly_records) && fund.quarterly_records.length > 0)
+          ? fund.quarterly_records
+          : ((fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) ? fund.quarters : []);
+
+        if (qSourceList.length > 0) {
+          qSourceList.forEach(qr => {
             if (qr.quarter_period) {
               quarterlyRecords.push({
                 ticker: cleanT,
