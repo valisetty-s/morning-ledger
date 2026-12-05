@@ -38,6 +38,21 @@
     return String(sym).trim().replace(/-(BE|SM|IL|BL|N1|N2)$/i, '').replace(/[\s\-_]BE$/i, '').trim().toUpperCase();
   }
 
+  function nowIstIso() {
+    const now = new Date();
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istDate = new Date(now.getTime() + istOffsetMs);
+    const pad = (n) => String(n).padStart(2, '0');
+    const yyyy = istDate.getUTCFullYear();
+    const mm = pad(istDate.getUTCMonth() + 1);
+    const dd = pad(istDate.getUTCDate());
+    const hh = pad(istDate.getUTCHours());
+    const mi = pad(istDate.getUTCMinutes());
+    const ss = pad(istDate.getUTCSeconds());
+    const ms = String(istDate.getUTCMilliseconds()).padStart(3, '0');
+    return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`;
+  }
+
   window.SupabaseSyncEngine = {
     async syncAuditResults(stocksList, savedScores) {
       const backendUrl = (typeof getBackendUrl === 'function' ? getBackendUrl() : (localStorage.getItem('ml_kite_backend_url') || '')).trim().replace(/\/$/, '');
@@ -63,6 +78,7 @@
         month: '2-digit',
         day: '2-digit'
       }).format(new Date());
+      const createdAtIst = nowIstIso();
 
       const dailyRecords = [];
       const quarterlyRecords = [];
@@ -135,12 +151,17 @@
           cfo_to_ebitda: fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null,
           cwip_ratio: fund && fund.cwip_ratio != null ? Number(fund.cwip_ratio) : null,
           fixed_asset_ratio: fund && fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
-          promoter_pledge_pct: pledgeVal != null ? Number(pledgeVal) : null
+          promoter_pledge_pct: pledgeVal != null ? Number(pledgeVal) : null,
+          created_at: createdAtIst
         });
 
-        // 2. Quarterly Records (if Screener returned structured quarters array)
-        if (fund && Array.isArray(fund.quarters) && fund.quarters.length > 0) {
-          fund.quarters.forEach(qr => {
+// 2. Quarterly Records (from Screener quarterly_records array)
+        const qList = Array.isArray(fund && fund.quarterly_records)
+          ? fund.quarterly_records
+          : (Array.isArray(fund && fund.quarters) ? fund.quarters : []);
+
+        if (qList.length > 0) {
+          qList.forEach(qr => {
             if (qr.quarter_period) {
               quarterlyRecords.push({
                 ticker: cleanT,
@@ -151,7 +172,8 @@
                 roce_pct: qr.roce_pct != null ? Number(qr.roce_pct) : null,
                 order_book_cr: null,
                 book_to_bill: null,
-                reported_date: todayStr
+                reported_date: todayStr,
+                created_at: createdAtIst
               });
             }
           });
