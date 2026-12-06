@@ -200,12 +200,23 @@
         }
       }
 
+      const auditMetadataRecords = dailyRecords.map(rec => ({
+        ticker: rec.ticker,
+        missing_fundamentals: Boolean(rec.missing_fundamentals),
+        garp_score: rec.garp_score,
+        last_garp_audit_time: rec.last_garp_audit_time || createdAtIst
+      }));
+
       try {
-        console.log(`[SupabaseSync] Sending ${dailyRecords.length} daily snapshots & ${quarterlyRecords.length} quarterly records...`);
+        console.log(`[SupabaseSync] Sending ${dailyRecords.length} daily snapshots, ${quarterlyRecords.length} quarterly records & ${auditMetadataRecords.length} audit metadata rows...`);
         const resp = await fetch(`${backendUrl}/api/supabase/snapshot`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ records: dailyRecords, quarterly_records: quarterlyRecords })
+          body: JSON.stringify({
+            records: dailyRecords,
+            quarterly_records: quarterlyRecords,
+            audit_metadata: auditMetadataRecords
+          })
         });
         const resData = await resp.json();
         console.log('[SupabaseSync] Response:', resData);
