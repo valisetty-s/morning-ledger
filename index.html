@@ -2535,6 +2535,39 @@
     flex: 1 1 100% !important;
     justify-content: flex-start;
   }
+
+  .site-footer {
+    margin-top: 28px;
+    padding: 16px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+  .site-footer strong {
+    color: var(--ink-soft);
+    font-weight: 700;
+  }
+  .site-footer .footer-ver {
+    font-family: 'SF Mono', monospace;
+    font-size: 11px;
+    color: var(--teal);
+    background: var(--teal-soft);
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-weight: 700;
+  }
+
+
+  #supabase-analytics-tab #daily-garp-score-filters,
+  #supabase-analytics-tab [data-daily-only="true"] {
+    display: none !important;
+  }
+
 </style>
 </head>
 <body>
@@ -2708,10 +2741,10 @@
     <button type="button" id="holdings-list-search-clear" class="holdings-filter-clear" title="Clear list filter">Clear</button>
   </div>
 
-  <div class="trend-toolbar" id="garp-filter-toolbar" style="display:flex; align-items:center; gap:6px; margin:-4px 0 12px; flex-wrap:wrap;">
+  <div id="daily-garp-score-filters" class="trend-toolbar" data-daily-only="true" style="display:flex; align-items:center; gap:6px; margin:-4px 0 12px; flex-wrap:wrap;">
     <button type="button" class="chip active" data-garp-filter="all" style="padding:3px 8px; font-size:11px;">All Scores</button>
-    <button type="button" class="chip" data-garp-filter="gt65" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score > 65">GARP Score &gt;65</button>
-    <button type="button" class="chip" data-garp-filter="lt65" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score < 65">GARP Score &lt;65</button>
+    <button type="button" class="chip" data-garp-filter="gt70" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score > 70">GARP Score &gt;70</button>
+    <button type="button" class="chip" data-garp-filter="lt70" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score < 70">GARP Score &lt;70</button>
     <button type="button" class="chip" data-garp-filter="missing-fundamentals" style="padding:3px 8px; font-size:11px;" title="Show stocks tagged with MISSING_FUNDAMENTALS or missing fundamentals">Missing Fundamentals</button>
   </div>
 
@@ -2723,6 +2756,14 @@
     </div>
   </div>
 
+
+  <footer class="site-footer" id="site-footer">
+    <div><strong>The Morning Ledger</strong> · All Rights Reserved © 2026</div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span>Portfolio &amp; GARP Analytics</span>
+      <span class="footer-ver">v4.3</span>
+    </div>
+  </footer>
 </main>
 
 

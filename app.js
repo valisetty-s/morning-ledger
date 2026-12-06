@@ -3707,8 +3707,8 @@ function renderContent() {
       const clean = getCleanTicker(s.ticker).toUpperCase();
       const scObj = scoresMap[s.ticker] || scoresMap[clean];
       const sc = scObj && scObj.score != null ? Number(scObj.score) : null;
-      if (currentGarpFilter === 'gt65') return sc != null && sc > 65;
-      if (currentGarpFilter === 'lt65') return sc != null && sc < 65;
+      if (currentGarpFilter === 'gt70') return sc != null && sc > 70;
+      if (currentGarpFilter === 'lt70') return sc != null && sc < 70;
       if (currentGarpFilter === 'missing-fundamentals') {
         const fund = getCachedFundamentals(clean);
         const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
@@ -3772,7 +3772,7 @@ function renderContent() {
         labels[currentFilter],
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
-        currentGarpFilter === 'gt65' ? 'GARP > 65' : (currentGarpFilter === 'lt65' ? 'GARP < 65' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)),
+        currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)),
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 
@@ -5061,7 +5061,7 @@ function setActiveWorkspaceTab(tabName) {
       if (activeTab !== 'daily') el.style.display = 'none';
       return;
     }
-    el.style.display = activeTab === 'daily' ? '' : 'none';
+    el.style.display = activeTab === 'daily' ? (el.id === 'daily-garp-score-filters' ? 'flex' : '') : 'none';
   });
 
   if (activeTab === 'radar') {
