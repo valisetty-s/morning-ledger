@@ -4164,7 +4164,11 @@ async function syncMissingFundamentalsToSupabase(ticker, missingFundamentalsBool
           ticker: cleanT,
           garp_score: garpScore,
           missing_fundamentals: Boolean(missingFundamentalsBool),
-          last_garp_audit_time: new Date().toISOString()
+          last_garp_audit_time: (() => {
+            const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${istDate.getUTCFullYear()}-${pad(istDate.getUTCMonth() + 1)}-${pad(istDate.getUTCDate())}T${pad(istDate.getUTCHours())}:${pad(istDate.getUTCMinutes())}:${pad(istDate.getUTCSeconds())}+05:30`;
+          })()
         }]
       })
     });
