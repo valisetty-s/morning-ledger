@@ -3708,6 +3708,12 @@ function renderContent() {
       const sc = scObj && scObj.score != null ? Number(scObj.score) : null;
       if (currentGarpFilter === 'gt65') return sc != null && sc > 65;
       if (currentGarpFilter === 'lt65') return sc != null && sc < 65;
+      if (currentGarpFilter === 'missing-fundamentals') {
+        const fund = getCachedFundamentals(clean);
+        const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
+        const hasMissingField = Array.isArray(scObj && scObj.missingFields) && scObj.missingFields.includes('Fundamentals');
+        return !fund || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField;
+      }
       return true;
     });
   }
@@ -3764,7 +3770,7 @@ function renderContent() {
         labels[currentFilter],
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
-        currentGarpFilter === 'gt65' ? 'GARP > 65' : (currentGarpFilter === 'lt65' ? 'GARP < 65' : null),
+        currentGarpFilter === 'gt65' ? 'GARP > 65' : (currentGarpFilter === 'lt65' ? 'GARP < 65' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)),
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 
@@ -4450,6 +4456,7 @@ async function runBulkGarpAudit() {
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
   const dbScoredSet = new Set();
   const dbNullSet = new Set();
+  const dbMissingFundSet = new Set();
   try {
     const aResp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10`);
     const aData = await aResp.json();
@@ -4459,7 +4466,11 @@ async function runBulkGarpAudit() {
         const t = getCleanTicker(row.ticker || '').toUpperCase();
         if (!t || seenT.has(t)) continue;
         seenT.add(t);
-        if (row.garp_score == null || Number.isNaN(Number(row.garp_score))) {
+        const statusStr = String(row.garp_status || row.status || '').toUpperCase();
+        if (row.missing_fundamentals === true || statusStr === 'MISSING_FUNDAMENTALS') {
+          dbMissingFundSet.add(t);
+          dbNullSet.add(t);
+        } else if (row.garp_score == null || Number.isNaN(Number(row.garp_score))) {
           dbNullSet.add(t);
         } else {
           dbScoredSet.add(t);
@@ -4471,10 +4482,10 @@ async function runBulkGarpAudit() {
   const rawStocks = Store.getStocks();
   const hasNullGarp = (sym) => {
     const clean = getCleanTicker(sym).toUpperCase();
-    if (dbNullSet.has(clean)) return true;
+    if (dbMissingFundSet.has(clean) || dbNullSet.has(clean)) return true;
     if (dbScoredSet.has(clean)) return false;
     const sObj = savedScores[sym] || savedScores[clean];
-    return !sObj || sObj.score == null || Number.isNaN(Number(sObj.score));
+    return !sObj || sObj.status === 'MISSING_FUNDAMENTALS' || sObj.score == null || Number.isNaN(Number(sObj.score));
   };
 
   // Start with stocks having NULL GARP score first, then continue in chronological/list order
@@ -4539,8 +4550,19 @@ async function runBulkGarpAudit() {
     }
 
     const computed = computeAutoGarpForStock(ticker, fundamentals);
-    if (fundamentals || !savedScores[ticker]) {
+    if (!fundamentals) {
+      computed.missing_fundamentals = true;
+      computed.status = 'MISSING_FUNDAMENTALS';
+      computed.missingFundStatus = 'MISSING_FUNDAMENTALS';
+      if (!computed.missingFields.includes('Fundamentals')) {
+        computed.missingFields.unshift('Fundamentals');
+      }
+    } else {
+      computed.missing_fundamentals = false;
+    }
+    if (fundamentals || !savedScores[ticker] || savedScores[ticker].status === 'MISSING_FUNDAMENTALS' || savedScores[ticker].missing_fundamentals === true) {
       savedScores[ticker] = computed;
+      savedScores[cleanT] = computed;
     }
   }
 
