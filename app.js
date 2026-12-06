@@ -633,6 +633,9 @@ function init() {
 
   pullDailyGlobalCuesOnce();
   hydrateGarpScoresFromSupabase();
+  if (getBackendUrl() && typeof loadAndRenderSupabaseLab === 'function') {
+    loadAndRenderSupabaseLab(false).catch(() => {});
+  }
 
   const tabDailyBtn = document.getElementById('tab-btn-daily');
   const tabRadarBtn = document.getElementById('tab-btn-radar');
@@ -3713,7 +3716,7 @@ function renderContent() {
 
   const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || Boolean(currentListQuery);
   const resetBtnEl = document.getElementById('reset-filters-btn');
-  if (resetBtnEl) resetBtnEl.style.display = isFiltered ? 'inline-flex' : 'none';
+  if (resetBtnEl) resetBtnEl.style.display = 'inline-flex';
 
   const countBar = document.getElementById('filterCountBar');
   if (countBar) {

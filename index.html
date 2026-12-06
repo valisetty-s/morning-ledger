@@ -2626,11 +2626,11 @@
         <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
       </div>
     </div>
-    <div class="sb-style-tabs" role="tablist" aria-label="Stock Classification Filter">
-      <button type="button" class="sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
-      <button type="button" class="sb-style-tab" data-sb-style="core" id="sb-style-core">👑 Core Compounders</button>
-      <button type="button" class="sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">⚡ Cyclical Stocks</button>
-    </div>
+   <div class="sb-style-tabs trend-toolbar" role="tablist" aria-label="Stock Classification Filter" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+	<button type="button" class="chip sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
+	<button type="button" class="chip sb-style-tab" data-sb-style="core" id="sb-style-core">Core Compounders</button>
+	<button type="button" class="chip sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">Cyclical Stocks</button>
+   </div>
     <div id="sb-analytics-body">
       <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
     </div>
@@ -2685,17 +2685,18 @@
         <option value="negative">⚠ Negative</option>
         <option value="positive">✓ Positive</option>
       </select>
+<button type="button" class="chip" id="reset-filters-btn" title="Reset all filters and search" style="display:inline-flex; border-color:var(--rose-border); color:var(--rose); background:var(--rose-bg); font-weight:700; padding:3px 8px; font-size:10.5px;">Clear Filters</button>
     </div>
 
-    <div class="trend-toolbar" style="display:flex; align-items:center; gap:6px; padding-top:8px; overflow-x:auto;">
-      <button class="chip active" data-trend="all">All</button>
-      <button class="chip" data-trend="actionable-buys" title="GARP ≥ 75, PEG ≤ 1.8 in healthy pullback or near 200-DMA">💎 Buys</button>
-      <button class="chip" data-trend="actionable-exits" title="GARP < 65 and trading below 200-DMA">✂️ Trim/Exits</button>
-      <button class="chip" data-trend="uptrend" title="Price > 20D, 50D & 200D">🚀 Uptrend</button>
-      <button class="chip" data-trend="dip-buy" title="Price < 50D but > 200D">🎯 Dip-Buy</button>
-      <button class="chip" data-trend="below-200" title="Price < 200D">⚠️ &lt;200D</button>
-      <button type="button" class="chip" id="reset-filters-btn" title="Reset all filters and search" style="margin-left:auto; display:none; border-color:var(--rose-border); color:var(--rose); background:var(--rose-bg); font-weight:700;">↺ Reset Filters</button>
-    </div>
+	<div class="trend-toolbar" style="display:flex; align-items:center; gap:4px; padding-top:8px; flex-wrap:nowrap;">
+	  <button class="chip active" data-trend="all" style="padding:3px 7px; font-size:10.5px;">All</button>
+	  <button class="chip" data-trend="actionable-buys" title="GARP ≥ 75, PEG ≤ 1.8 in healthy pullback or near 200-DMA" style="padding:3px 7px; font-size:10.5px;">💎Buys</button>
+	  <button class="chip" data-trend="actionable-exits" title="GARP < 65 and trading below 200-DMA" style="padding:3px 7px; font-size:10.5px;">✂️Trim/Exits</button>
+	  <button class="chip" data-trend="uptrend" title="Price > 20D, 50D & 200D" style="padding:3px 7px; font-size:10.5px;">🚀Uptrend</button>
+	  <button class="chip" data-trend="dip-buy" title="Price < 50D but > 200D" style="padding:3px 7px; font-size:10.5px;">🎯Dip-Buy</button>
+	  <button class="chip" data-trend="below-200" title="Price < 200D" style="padding:3px 7px; font-size:10.5px;">⚠️&lt;200D</button>
+	</div>
+
   </div>
 
   <div id="filterHint" class="hint-banner"></div>
@@ -2888,6 +2889,7 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
           <option value="0">Dumping / Below 200-DMA (0 pts)</option>
         </select>
       </div>
+    </div>
     </div>
 
     <div style="margin-top:18px; padding:12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; text-align:center;">
