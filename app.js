@@ -2587,7 +2587,7 @@ async function fetchAllNews() {
   }
 
   refreshBtn.classList.add('spinning');
-  refreshLabel.textContent = 'Fetching…';
+  refreshLabel.textContent = 'Fetching News…';
   renderLoadingSkeleton(stocks.length);
 
   const results = new Array(stocks.length);
@@ -2611,7 +2611,7 @@ async function fetchAllNews() {
         }
       }
       completed++;
-      refreshLabel.textContent = `Fetching… ${completed}/${stocks.length}`;
+      refreshLabel.textContent = `Fetching News… ${completed}/${stocks.length}`;
     });
 
     await Promise.all(batchPromises);

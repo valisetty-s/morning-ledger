@@ -2363,6 +2363,50 @@
     max-width: 100%;
   }
 
+.sb-fy-radio-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--sb-lavender-soft);
+    border: 1px solid var(--sb-lavender-border);
+    border-radius: 10px;
+    padding: 5px 10px;
+  }
+  .sb-fy-radio-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--ink-soft);
+    margin-right: 2px;
+  }
+  .sb-fy-radio-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'SF Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--sb-lavender-border);
+    background: var(--surface);
+    color: var(--sb-lavender-ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .sb-fy-radio-pill input[type="radio"] {
+    accent-color: #EAB308;
+    cursor: pointer;
+    margin: 0;
+  }
+  .sb-fy-radio-pill.active {
+    background: var(--sb-gold-soft);
+    border-color: var(--sb-gold-border);
+    color: var(--sb-gold);
+  }
+
   .sb-table-wrap {
     overflow-x: auto;
     border: 1px solid var(--sb-lavender-border);
@@ -2390,6 +2434,95 @@
     font-family: 'SF Mono', monospace;
   }
 
+
+  /* Full-width mobile container & consistent cross-tab typography */
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 13px;
+  }
+  .app-shell, .header-inner {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  @media (min-width: 768px) {
+    .app-shell, .header-inner {
+      max-width: 1320px;
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+  }
+  .brand-text h1 {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .main-view-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    box-sizing: border-box;
+    gap: 4px;
+    padding: 4px;
+  }
+  .view-tab-btn {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 6px;
+    justify-content: center;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .mobile-compact-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .mobile-compact-bar .pill-btn {
+    font-size: 11px;
+    padding: 5px 8px;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+  }
+  .pill-btn.pill-garp {
+    background: transparent !important;
+    color: var(--ink-soft) !important;
+    border: 1px solid var(--border-strong) !important;
+  }
+  .pill-btn.pill-garp.active,
+  .pill-btn.pill-garp.spinning {
+    background: linear-gradient(135deg, var(--teal) 0%, #10B981 100%) !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+  }
+  #garp-audit-status {
+    font-family: 'SF Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .sb-lab-shell, .radar-section-card, .bento-card.analytics-charts-card, .entry {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .sb-lab-title, .bento-eyebrow, .sb-chart-title {
+    font-size: 14px !important;
+    font-weight: 800 !important;
+  }
+  .sb-insight-list, .card-details-body, .spec-line, .quiet, .sb-table td {
+    font-size: 12.5px !important;
+    line-height: 1.45;
+  }
 </style>
 </head>
 <body>
@@ -2403,10 +2536,17 @@
         </div>
         <div class="brand-text">
           <h1>The Morning Ledger</h1>
-          <div class="brand-sub">
+          <div class="brand-sub" style="flex-wrap:wrap; gap:6px; align-items:center;">
             <span id="dateline-date">—</span>
-            <span class="build-tag" id="active-profile-badge">Satish · Kite</span>
-            <span class="build-tag">v81 · Multi-Profile</span>
+            <button class="refresh-btn" id="refresh-btn" style="padding:3px 9px; font-size:11.5px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+              <span id="refresh-label">Stocks' news</span>
+            </button>
+            <span class="status" id="refresh-status" style="font-family:'SF Mono',monospace; font-size:11px;"></span>
+            <button class="refresh-btn" id="price-refresh-btn" style="padding:3px 9px; font-size:11.5px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              <span id="price-refresh-label">Latest prices</span>
+            </button>
           </div>
         </div>
       </div>
@@ -2417,22 +2557,21 @@
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:8px; flex:1 1 280px; min-width:0;">
-      <div class="lookup-bar" style="flex:0 1 245px; max-width:250px;">
+    <div style="display:flex; align-items:center; gap:8px; flex:1 1 100%; min-width:0; width:100%;">
+      <div class="lookup-bar" style="flex:1 1 auto; max-width:100%;">
         <div class="lookup-input-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="lookup-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input type="text" id="lookup-input" class="lookup-input" placeholder="Search stock..." autocomplete="off">
         </div>
         <div id="lookup-suggestions" class="lookup-suggestions"></div>
       </div>
-      <button class="pill-btn pill-cues" id="global-cues-btn"><span>🌐 Global Cues</span></button>
     </div>
 
-    <div class="header-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-      <button class="pill-btn" id="analytics-toggle-chip" title="Toggle Analysis Charts"><span>📊 Analysis Charts</span></button>
+    <div class="header-actions mobile-compact-bar">
+      <button class="pill-btn pill-cues" id="global-cues-btn"><span>🌐 Global Cues</span></button>
       <button class="pill-btn pill-garp" id="bulk-garp-btn"><span>🤖 GARP Auto-Audit</span></button>
       <button class="pill-btn pill-cues" id="push-supabase-btn" title="Push existing audited scores, quotes & fundamentals to Supabase immediately"><span>☁️ Push to Supabase</span></button>
-      <span class="status" id="garp-audit-status" style="font-family:'SF Mono',monospace; font-size:11px; color:var(--ink-muted); margin-left:2px;"></span>
+      <span class="status" id="garp-audit-status"></span>
     </div>
   </div>
 </header>
@@ -2483,24 +2622,7 @@
     </div>
   </div>
 
-  <!-- Slim Sync & Status Strip -->
-  <div class="sync-strip">
-    <div class="sync-group">
-      <div class="sync-item">
-        <button class="refresh-btn" id="refresh-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
-          <span id="refresh-label">Stocks' news</span>
-        </button>
-        <span class="status" id="refresh-status" style="font-family:'SF Mono',monospace; font-size:11px; margin-left:2px;"></span>
-      </div>
-      <div class="sync-item">
-        <button class="refresh-btn" id="price-refresh-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-          <span id="price-refresh-label">Latest prices</span>
-        </button>
-      </div>
-    </div>
-  </div>
+
 
   <!-- Live Animated GARP Audit Progress Bar -->
   <div id="garp-progress-wrap" class="garp-progress-wrap">
