@@ -3712,7 +3712,8 @@ function renderContent() {
         const fund = getCachedFundamentals(clean);
         const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
         const hasMissingField = Array.isArray(scObj && scObj.missingFields) && scObj.missingFields.includes('Fundamentals');
-        return !fund || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField;
+        const metaMissing = Boolean(scObj && scObj.missing_fundamentals === true);
+        return !fund || metaMissing || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField;
       }
       return true;
     });
@@ -4154,14 +4155,16 @@ async function syncMissingFundamentalsToSupabase(ticker, missingFundamentalsBool
   const cleanT = getCleanTicker(ticker || '').toUpperCase();
   if (!cleanT) return;
   try {
-    await fetch(`${backendUrl}/api/supabase/snapshot`, {
+    await fetch(`${backendUrl}/api/supabase/snapshots/missing-fundamentals`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ticker: cleanT,
-        garp_score: garpScore,
-        missing_fundamentals: Boolean(missingFundamentalsBool),
-        status: missingFundamentalsBool ? 'MISSING_FUNDAMENTALS' : undefined
+        snapshots: [{
+          ticker: cleanT,
+          garp_score: garpScore,
+          missing_fundamentals: Boolean(missingFundamentalsBool),
+          last_garp_audit_time: new Date().toISOString()
+        }]
       })
     });
   } catch (e) {}
@@ -4477,23 +4480,42 @@ async function runBulkGarpAudit() {
   const dbScoredSet = new Set();
   const dbNullSet = new Set();
   const dbMissingFundSet = new Set();
+  const auditMetaMap = new Map();
   try {
-    const aResp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10`);
+    const aResp = await fetch(`${backendUrl}/api/supabase/analytics?snap_limit=1200&q_limit=10&meta_limit=1200`);
     const aData = await aResp.json();
-    if (aResp.ok && aData.status === 'success' && Array.isArray(aData.snapshots)) {
-      const seenT = new Set();
-      for (const row of aData.snapshots) {
-        const t = getCleanTicker(row.ticker || '').toUpperCase();
-        if (!t || seenT.has(t)) continue;
-        seenT.add(t);
-        const statusStr = String(row.garp_status || row.status || '').toUpperCase();
-        if (row.missing_fundamentals === true || statusStr === 'MISSING_FUNDAMENTALS') {
-          dbMissingFundSet.add(t);
-          dbNullSet.add(t);
-        } else if (row.garp_score == null || Number.isNaN(Number(row.garp_score))) {
-          dbNullSet.add(t);
-        } else {
-          dbScoredSet.add(t);
+    if (aResp.ok && aData.status === 'success') {
+      if (Array.isArray(aData.audit_metadata)) {
+        for (const mRow of aData.audit_metadata) {
+          const t = getCleanTicker(mRow.ticker || '').toUpperCase();
+          if (!t) continue;
+          auditMetaMap.set(t, mRow);
+          if (mRow.missing_fundamentals === true) {
+            dbMissingFundSet.add(t);
+            dbNullSet.add(t);
+          } else if (mRow.latest_garp_score == null || Number.isNaN(Number(mRow.latest_garp_score))) {
+            dbNullSet.add(t);
+          } else {
+            dbScoredSet.add(t);
+          }
+        }
+      }
+      if (Array.isArray(aData.snapshots)) {
+        const seenT = new Set();
+        for (const row of aData.snapshots) {
+          const t = getCleanTicker(row.ticker || '').toUpperCase();
+          if (!t || seenT.has(t)) continue;
+          seenT.add(t);
+          if (auditMetaMap.has(t)) continue;
+          const statusStr = String(row.garp_status || row.status || '').toUpperCase();
+          if (row.missing_fundamentals === true || statusStr === 'MISSING_FUNDAMENTALS') {
+            dbMissingFundSet.add(t);
+            dbNullSet.add(t);
+          } else if (row.garp_score == null || Number.isNaN(Number(row.garp_score))) {
+            dbNullSet.add(t);
+          } else {
+            dbScoredSet.add(t);
+          }
         }
       }
     }
