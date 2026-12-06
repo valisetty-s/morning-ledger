@@ -142,6 +142,7 @@
                   : null))
           : null;
         const pledgeVal = (typeof getPromoterPledgePct === 'function') ? getPromoterPledgePct(fund) : null;
+        const missingFundBool = (!fund && garpScore == null) || Boolean(scoreObj && scoreObj.missing_fundamentals === true) || (!fund && Boolean(scoreObj && scoreObj.status === 'MISSING_FUNDAMENTALS'));
 
         // 1. Daily Snapshot record
         dailyRecords.push({
@@ -163,6 +164,7 @@
           dist_200d_pct: dist200,
           trend: trend,
           garp_score: garpScore,
+          missing_fundamentals: missingFundBool,
           action_signal: signalLabel,
           debt_to_equity: debtEqVal,
           cfo_to_ebitda: fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null,

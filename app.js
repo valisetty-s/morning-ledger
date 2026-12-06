@@ -4147,6 +4147,26 @@ function renderEntry(stock) {
 /* ==========================================================================
    BULK GARP AUTO-AUDIT ENGINE (WITH CIRCUIT BREAKER & CALIBRATED GATES)
    ========================================================================== */
+
+async function syncMissingFundamentalsToSupabase(ticker, missingFundamentalsBool, garpScore = null) {
+  const backendUrl = getBackendUrl();
+  if (!backendUrl) return;
+  const cleanT = getCleanTicker(ticker || '').toUpperCase();
+  if (!cleanT) return;
+  try {
+    await fetch(`${backendUrl}/api/supabase/snapshot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ticker: cleanT,
+        garp_score: garpScore,
+        missing_fundamentals: Boolean(missingFundamentalsBool),
+        status: missingFundamentalsBool ? 'MISSING_FUNDAMENTALS' : undefined
+      })
+    });
+  } catch (e) {}
+}
+
 function computeAutoGarpForStock(ticker, fundamentals) {
   const cleanT = getCleanTicker(ticker);
   let inputs = {
@@ -4569,6 +4589,27 @@ async function runBulkGarpAudit() {
   localStorage.setItem('ml_garp_scores', JSON.stringify(savedScores));
   localStorage.setItem('ml_last_garp_audit', new Date().toISOString());
   updateGarpAuditStatus();
+
+  if (backendUrl) {
+    const batchRows = [];
+    for (const [sym] of stocks) {
+      const cT = getCleanTicker(sym).toUpperCase();
+      const sObj = savedScores[sym] || savedScores[cT];
+      if (!sObj) continue;
+      batchRows.push({
+        ticker: cT,
+        garp_score: sObj.score != null ? Number(sObj.score) : null,
+        missing_fundamentals: Boolean(sObj.missing_fundamentals || sObj.status === 'MISSING_FUNDAMENTALS')
+      });
+    }
+    if (batchRows.length > 0) {
+      fetch(`${backendUrl}/api/supabase/snapshots/missing-fundamentals`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ snapshots: batchRows })
+      }).catch(() => {});
+    }
+  }
 
   if (btn) {
     btn.classList.remove('spinning');
