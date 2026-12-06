@@ -49,8 +49,7 @@
     const hh = pad(istDate.getUTCHours());
     const mi = pad(istDate.getUTCMinutes());
     const ss = pad(istDate.getUTCSeconds());
-    const ms = String(istDate.getUTCMilliseconds()).padStart(3, '0');
-    return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`;
+    return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}+05:30`;
   }
 
   window.SupabaseSyncEngine = {
