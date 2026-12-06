@@ -667,7 +667,8 @@ function init() {
     btn.addEventListener('click', () => {
       currentSbStyleFilter = btn.dataset.sbStyle || 'all';
       document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => b.classList.toggle('active', b === btn));
-      renderSupabaseLabView(sbStockSel ? sbStockSel.value : '');
+      if (sbStockSel) sbStockSel.value = '';
+      renderSupabaseLabView('');
     });
   });
 
@@ -5029,6 +5030,7 @@ function setActiveWorkspaceTab(tabName) {
     document.getElementById('trendHint'),
     document.getElementById('filterCountBar'),
     document.getElementById('holdings-list-filter-bar'),
+    document.getElementById('daily-garp-score-filters'),
     document.getElementById('content')
   ];
 
