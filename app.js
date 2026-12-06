@@ -225,6 +225,7 @@ const Store = {
 const KITE_BACKEND_URL_KEY = 'ml_kite_backend_url';
 
 let currentFilter = 'all';
+let currentGarpFilter = 'all';
 let currentSentiment = 'all';
 let currentSort = 'garp-desc'; 
 let currentTrend = 'all';
@@ -400,6 +401,15 @@ function init() {
     'below-200': 'Price is below 200D — Structural downtrend or prolonged weakness. Do not blindly average down; wait for it to reclaim the 200D or review if the fundamental thesis broke.'
   };
 
+  document.querySelectorAll('.chip[data-garp-filter]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip[data-garp-filter]').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentGarpFilter = chip.dataset.garpFilter || 'all';
+      renderContent();
+    });
+  });
+
   document.querySelectorAll('.chip[data-trend]').forEach(chip => {
     chip.addEventListener('click', () => {
       document.querySelectorAll('.chip[data-trend]').forEach(c => c.classList.remove('active'));
@@ -524,6 +534,7 @@ function init() {
       currentFilter = 'all';
       currentSentiment = 'all';
       currentTrend = 'all';
+      currentGarpFilter = 'all';
       currentListQuery = '';
 
       const fSel = $('#filter-select');
@@ -535,6 +546,9 @@ function init() {
       const lClear = $('#holdings-list-search-clear');
       if (lClear) lClear.classList.remove('visible');
 
+      document.querySelectorAll('.chip[data-garp-filter]').forEach(c => {
+        c.classList.toggle('active', c.dataset.garpFilter === 'all');
+      });
       document.querySelectorAll('.chip[data-trend]').forEach(c => {
         c.classList.toggle('active', c.dataset.trend === 'all');
       });
@@ -3686,6 +3700,18 @@ function renderContent() {
     });
   }
   
+  if (currentGarpFilter !== 'all') {
+    const scoresMap = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+    filtered = filtered.filter(s => {
+      const clean = getCleanTicker(s.ticker).toUpperCase();
+      const scObj = scoresMap[s.ticker] || scoresMap[clean];
+      const sc = scObj && scObj.score != null ? Number(scObj.score) : null;
+      if (currentGarpFilter === 'gt65') return sc != null && sc > 65;
+      if (currentGarpFilter === 'lt65') return sc != null && sc < 65;
+      return true;
+    });
+  }
+
   if (currentTrend !== 'all') {
     if (currentTrend === 'actionable-buys') {
       const savedScoresMap = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
@@ -3714,7 +3740,7 @@ function renderContent() {
     });
   }
 
-  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || Boolean(currentListQuery);
+  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || currentGarpFilter !== 'all' || Boolean(currentListQuery);
   const resetBtnEl = document.getElementById('reset-filters-btn');
   if (resetBtnEl) resetBtnEl.style.display = 'inline-flex';
 
@@ -3738,6 +3764,7 @@ function renderContent() {
         labels[currentFilter],
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
+        currentGarpFilter === 'gt65' ? 'GARP > 65' : (currentGarpFilter === 'lt65' ? 'GARP < 65' : null),
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 

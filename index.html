@@ -2626,11 +2626,11 @@
         <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
       </div>
     </div>
-   <div class="sb-style-tabs trend-toolbar" role="tablist" aria-label="Stock Classification Filter" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
-	<button type="button" class="chip sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
-	<button type="button" class="chip sb-style-tab" data-sb-style="core" id="sb-style-core">Core Compounders</button>
-	<button type="button" class="chip sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">Cyclical Stocks</button>
-   </div>
+    <div class="sb-style-tabs trend-toolbar" role="tablist" aria-label="Stock Classification Filter" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+      <button type="button" class="chip sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
+      <button type="button" class="chip sb-style-tab" data-sb-style="core" id="sb-style-core">Core Compounders</button>
+      <button type="button" class="chip sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">Cyclical Stocks</button>
+    </div>
     <div id="sb-analytics-body">
       <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
     </div>
@@ -2657,10 +2657,10 @@
 
 
 
-  <!-- Compact Filter & Sort Rail (Line 1: Sort & Filters, Line 2: Trend Chips) -->
+  <!-- Compact Filter & Sort Rail (Line 1: Sort, Filters & Clear, Line 2: Compact Trend Chips) -->
   <div class="controls-card">
-    <div class="compact-controls" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-bottom:8px; border-bottom:1px solid var(--border);">
-      <select id="sort-select" class="ctrl-select" aria-label="Sort stocks" style="max-width:130px;">
+    <div class="compact-controls" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <select id="sort-select" class="ctrl-select" aria-label="Sort stocks" style="max-width:124px;">
         <option value="garp-desc" selected>Sort: GARP ↓</option>
         <option value="garp-asc">Sort: GARP ↑</option>
         <option value="peg-asc">Sort: PEG ↑</option>
@@ -2671,32 +2671,31 @@
         <option value="change-asc">Sort: % Chg ↑</option>
         <option value="default">Sort: A–Z</option>
       </select>
-      <select id="filter-select" class="ctrl-select" aria-label="Filter holdings" style="max-width:145px;">
+      <select id="filter-select" class="ctrl-select" aria-label="Filter holdings" style="max-width:136px;">
         <option value="all" selected>All holdings</option>
         <option value="fresh">Fresh news</option>
-        <option value="strong-cash">💰 Cash ≥70%</option>
-        <option value="weak-cash">⚠️ Cash &lt;50%</option>
-        <option value="capex-heavy">🏗️ Capex</option>
-        <option value="active-cwip">🏭 CWIP ≥15%</option>
-        <option value="pledged-shares">🔒 Pledge ≥15%</option>
+        <option value="strong-cash">Cash ≥70%</option>
+        <option value="weak-cash">Cash &lt;50%</option>
+        <option value="capex-heavy">Capex</option>
+        <option value="active-cwip">CWIP ≥15%</option>
+        <option value="pledged-shares">Pledge ≥15%</option>
       </select>
-      <select id="sentiment-select" class="ctrl-select" aria-label="Filter sentiment" style="max-width:115px;">
+      <select id="sentiment-select" class="ctrl-select" aria-label="Filter sentiment" style="max-width:104px;">
         <option value="all" selected>All tone</option>
-        <option value="negative">⚠ Negative</option>
-        <option value="positive">✓ Positive</option>
+        <option value="negative">Negative</option>
+        <option value="positive">Positive</option>
       </select>
-<button type="button" class="chip" id="reset-filters-btn" title="Reset all filters and search" style="display:inline-flex; border-color:var(--rose-border); color:var(--rose); background:var(--rose-bg); font-weight:700; padding:3px 8px; font-size:10.5px;">Clear Filters</button>
+      <button type="button" class="chip" id="reset-filters-btn" title="Reset all filters and search" style="display:inline-flex; border-color:var(--rose-border); color:var(--rose); background:var(--rose-bg); font-weight:700; padding:3px 8px; font-size:10.5px;">Clear Filters</button>
     </div>
 
-	<div class="trend-toolbar" style="display:flex; align-items:center; gap:4px; padding-top:8px; flex-wrap:nowrap;">
-	  <button class="chip active" data-trend="all" style="padding:3px 7px; font-size:10.5px;">All</button>
-	  <button class="chip" data-trend="actionable-buys" title="GARP ≥ 75, PEG ≤ 1.8 in healthy pullback or near 200-DMA" style="padding:3px 7px; font-size:10.5px;">💎Buys</button>
-	  <button class="chip" data-trend="actionable-exits" title="GARP < 65 and trading below 200-DMA" style="padding:3px 7px; font-size:10.5px;">✂️Trim/Exits</button>
-	  <button class="chip" data-trend="uptrend" title="Price > 20D, 50D & 200D" style="padding:3px 7px; font-size:10.5px;">🚀Uptrend</button>
-	  <button class="chip" data-trend="dip-buy" title="Price < 50D but > 200D" style="padding:3px 7px; font-size:10.5px;">🎯Dip-Buy</button>
-	  <button class="chip" data-trend="below-200" title="Price < 200D" style="padding:3px 7px; font-size:10.5px;">⚠️&lt;200D</button>
-	</div>
-
+    <div class="trend-toolbar" style="display:flex; align-items:center; gap:4px; padding-top:8px; flex-wrap:nowrap;">
+      <button class="chip active" data-trend="all" style="padding:3px 7px; font-size:10.5px;">All</button>
+      <button class="chip" data-trend="actionable-buys" title="GARP ≥ 75, PEG ≤ 1.8 in healthy pullback or near 200-DMA" style="padding:3px 7px; font-size:10.5px;">Buys</button>
+      <button class="chip" data-trend="actionable-exits" title="GARP < 65 and trading below 200-DMA" style="padding:3px 7px; font-size:10.5px;">Trim/Exits</button>
+      <button class="chip" data-trend="uptrend" title="Price > 20D, 50D & 200D" style="padding:3px 7px; font-size:10.5px;">Uptrend</button>
+      <button class="chip" data-trend="dip-buy" title="Price < 50D but > 200D" style="padding:3px 7px; font-size:10.5px;">Dip-Buy</button>
+      <button class="chip" data-trend="below-200" title="Price < 200D" style="padding:3px 7px; font-size:10.5px;">&lt;200D</button>
+    </div>
   </div>
 
   <div id="filterHint" class="hint-banner"></div>
@@ -2707,6 +2706,12 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="lookup-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <input type="text" id="holdings-list-search" class="holdings-filter-input" placeholder="Filter holdings list by stock name or symbol (e.g. APLAPOLLO, CAMS, Max)..." autocomplete="off">
     <button type="button" id="holdings-list-search-clear" class="holdings-filter-clear" title="Clear list filter">Clear</button>
+  </div>
+
+  <div class="trend-toolbar" id="garp-filter-toolbar" style="display:flex; align-items:center; gap:6px; margin:-4px 0 12px; flex-wrap:wrap;">
+    <button type="button" class="chip active" data-garp-filter="all" style="padding:3px 8px; font-size:11px;">All Scores</button>
+    <button type="button" class="chip" data-garp-filter="gt65" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score > 65">GARP Score &gt;65</button>
+    <button type="button" class="chip" data-garp-filter="lt65" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score < 65">GARP Score &lt;65</button>
   </div>
 
   <div id="content">
@@ -2889,7 +2894,6 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
           <option value="0">Dumping / Below 200-DMA (0 pts)</option>
         </select>
       </div>
-    </div>
     </div>
 
     <div style="margin-top:18px; padding:12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; text-align:center;">
