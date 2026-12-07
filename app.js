@@ -89,6 +89,7 @@ const TIER_COLORS = {
 
 const SECTOR_COLORS = {
   "Defense & Naval Shipbuilding": "#2E4057",
+  "Aerospace Engineering": "#364F6B",
   "Port Dredging & Marine Vessels": "#048A81",
   "Precision CNC & Industrial Machinery": "#4F46E5",
   "Medical Devices & Drug Delivery Polymers": "#059669",
@@ -226,7 +227,7 @@ const SECTOR_MAP = {
   "RAINBOW": "Hospitals & Diagnostic Services",
   "RATNAVEER": "Precision CNC & Industrial Machinery",
   "RAYMOND": "Defense & Naval Shipbuilding",
-  "ROSSTECH": "Defense & Naval Shipbuilding",
+  "ROSSTECH": "Aerospace Engineering",
   "RPEL": "Commodity Recycling & Consumables",
   "RRKABEL": "Power Grid, Transformers & Clean Energy",
   "SAILIFE": "Pharma APIs, CDMO & Formulations",
@@ -393,6 +394,7 @@ let newsData = null;
 let currentAnalyticsMode = 'mcap';
 let currentChartStyle = localStorage.getItem('ml_chart_style') || 'bar';
 let selectedSliceKey = null;
+let currentDrilldownSort = 'garp-desc';
 let lastFetchDiagnostics = { errorCount: 0, emptyCount: 0, totalCount: 0, lastError: null };
 let activeGarpTicker = null;
 let activeLookupState = null; 
@@ -1699,20 +1701,55 @@ function renderPortfolioAnalytics() {
   }
 }
 
+function getItemGarpScore(item, savedScores) {
+  const cleanT = getCleanTicker(item.ticker).toUpperCase();
+  const scoreData = (savedScores && (savedScores[item.ticker] || savedScores[cleanT])) || null;
+  if (scoreData && scoreData.score != null && !Number.isNaN(Number(scoreData.score))) {
+    return Number(scoreData.score);
+  }
+  return null;
+}
+
+function sortDrilldownItems(items, savedScores, sortMode) {
+  const list = [...(items || [])];
+  const mode = sortMode || currentDrilldownSort || 'garp-desc';
+  if (mode === 'garp-desc') {
+    list.sort((a, b) => {
+      const ga = getItemGarpScore(a, savedScores);
+      const gb = getItemGarpScore(b, savedScores);
+      const va = ga != null ? ga : -1;
+      const vb = gb != null ? gb : -1;
+      if (vb !== va) return vb - va;
+      return (b.currentVal || b.invested || 0) - (a.currentVal || a.invested || 0);
+    });
+  } else if (mode === 'garp-asc') {
+    list.sort((a, b) => {
+      const ga = getItemGarpScore(a, savedScores);
+      const gb = getItemGarpScore(b, savedScores);
+      const va = ga != null ? ga : 9999;
+      const vb = gb != null ? gb : 9999;
+      if (va !== vb) return va - vb;
+      return (b.currentVal || b.invested || 0) - (a.currentVal || a.invested || 0);
+    });
+  } else {
+    list.sort((a, b) => (b.currentVal || b.invested || 0) - (a.currentVal || a.invested || 0));
+  }
+  return list;
+}
+
 function renderDrilldownTable(slice) {
   selectedSliceKey = slice.key;
   if (!drilldownContainer) return;
 
-  const sortedItems = [...(slice.items || [])].sort((a, b) => (b.currentVal || b.invested) - (a.currentVal || a.invested));
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+  const sortedItems = sortDrilldownItems(slice.items || [], savedScores, currentDrilldownSort);
 
   const rowsHtml = sortedItems.map((item) => {
     const pnlSign = item.pnl >= 0 ? '+' : '';
     const pnlClass = item.pnl >= 0 ? 'price-up' : 'price-down';
 
     const cleanT = getCleanTicker(item.ticker);
-    const scoreData = savedScores[item.ticker] || savedScores[cleanT];
-    const scoreVal = scoreData ? scoreData.score : null;
+    const scoreVal = getItemGarpScore(item, savedScores);
 
     let scoreColor = 'var(--ink-muted)';
     let scoreBg = 'var(--surface-soft)';
@@ -1753,7 +1790,7 @@ function renderDrilldownTable(slice) {
   drilldownContainer.style.display = 'block';
   drilldownContainer.innerHTML = `
     <div style="background: var(--paper); border: 2px solid ${slice.color}; border-radius: 12px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.06);">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 8px;">
         <div>
           <span style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${slice.color}; margin-right:6px;"></span>
           <strong style="font-size: 14px; text-transform: uppercase;">${escapeHtml(slice.name)} (${slice.count} Stocks)</strong>
@@ -1761,7 +1798,15 @@ function renderDrilldownTable(slice) {
             ${pnlSign}₹${Math.abs(Math.round(slice.pnl)).toLocaleString('en-IN')} (${pnlSign}${slice.pnlPct.toFixed(1)}%)
           </span>
         </div>
-        <button id="close-drilldown-btn" style="background:none; border:none; font-size:12px; font-weight:700; color:var(--ink-soft); cursor:pointer;">✕ Close</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label for="dd-garp-sort-select" style="font-size:11px; font-weight:700; color:var(--ink-soft);">Sort:</label>
+          <select id="dd-garp-sort-select" class="ctrl-select" style="max-width:140px; font-size:11px; padding:4px 8px;" aria-label="Sort filtered stocks by GARP score">
+            <option value="garp-desc" ${currentDrilldownSort === 'garp-desc' ? 'selected' : ''}>GARP Score ↓ (High–Low)</option>
+            <option value="garp-asc" ${currentDrilldownSort === 'garp-asc' ? 'selected' : ''}>GARP Score ↑ (Low–High)</option>
+            <option value="val-desc" ${currentDrilldownSort === 'val-desc' ? 'selected' : ''}>Value ↓ (High–Low)</option>
+          </select>
+          <button id="close-drilldown-btn" style="background:none; border:none; font-size:12px; font-weight:700; color:var(--ink-soft); cursor:pointer;">✕ Close</button>
+        </div>
       </div>
       <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -1774,7 +1819,7 @@ function renderDrilldownTable(slice) {
               <th style="padding: 6px; text-align: right;">Current Value</th>
               <th style="padding: 6px; text-align: right;">P&amp;L</th>
               <th style="padding: 6px; text-align: right;">LTP</th>
-              <th style="padding: 6px;">Sector Niche</th>
+              <th style="padding: 6px;">Product Line / Sector</th>
             </tr>
           </thead>
           <tbody>
@@ -1784,6 +1829,14 @@ function renderDrilldownTable(slice) {
       </div>
     </div>
   `;
+
+  const ddSortSel = document.getElementById('dd-garp-sort-select');
+  if (ddSortSel) {
+    ddSortSel.addEventListener('change', (ev) => {
+      currentDrilldownSort = ev.target.value || 'garp-desc';
+      renderDrilldownTable(slice);
+    });
+  }
 
   const closeBtn = document.getElementById('close-drilldown-btn');
   if (closeBtn) closeBtn.addEventListener('click', () => {
