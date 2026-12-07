@@ -811,11 +811,23 @@ function init() {
     loadAndRenderSupabaseLab(false).catch(() => {});
   }
 
+  // Parent Navigation Tabs (Default: Equity)
+  const parentTabEquity = document.getElementById('parent-tab-equity');
+  const parentTabMf = document.getElementById('parent-tab-mf');
+  if (parentTabEquity) parentTabEquity.addEventListener('click', () => switchParentSection('equity'));
+  if (parentTabMf) parentTabMf.addEventListener('click', () => switchParentSection('mf'));
+
+  // Mutual Funds Child Tabs
+  const tabMfHoldings = document.getElementById('tab-btn-mf-holdings');
+  const tabMfOverlap = document.getElementById('tab-btn-mf-overlap');
+  if (tabMfHoldings) tabMfHoldings.addEventListener('click', () => switchMfChildTab('holdings'));
+  if (tabMfOverlap) tabMfOverlap.addEventListener('click', () => switchMfChildTab('overlap'));
+
+  // Equity Sub-view Tabs
   const tabDailyBtn = document.getElementById('tab-btn-daily');
   const tabRadarBtn = document.getElementById('tab-btn-radar');
   const tabChartsBtn = document.getElementById('tab-btn-charts');
   const tabSbBtn = document.getElementById('tab-btn-supabase');
-  const tabMfBtn = document.getElementById('tab-btn-mf');
   const sbStockSel = document.getElementById('sb-stock-select');
   const sbReloadBtn = document.getElementById('sb-reload-btn');
   const mfSyncBtn = document.getElementById('mf-sync-btn');
@@ -823,7 +835,6 @@ function init() {
   if (tabRadarBtn) tabRadarBtn.addEventListener('click', () => setActiveWorkspaceTab('radar'));
   if (tabChartsBtn) tabChartsBtn.addEventListener('click', () => setActiveWorkspaceTab('charts'));
   if (tabSbBtn) tabSbBtn.addEventListener('click', () => setActiveWorkspaceTab('supabase'));
-  if (tabMfBtn) tabMfBtn.addEventListener('click', () => setActiveWorkspaceTab('mf'));
   if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
   if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
   if (mfSyncBtn) mfSyncBtn.addEventListener('click', () => loadAndRenderMutualFundsView(true));
@@ -5260,18 +5271,84 @@ function getStockStyleBadgeHtml(isCore) {
     : `<span class="sb-style-badge sb-badge-cyclical">⚡ Cyclical Stock</span>`;
 }
 
+let currentParentSection = 'equity';
+let currentMfChildTab = 'holdings';
+
+function switchParentSection(section) {
+  currentParentSection = section === 'mf' ? 'mf' : 'equity';
+  const equityBtn = document.getElementById('parent-tab-equity');
+  const mfBtn = document.getElementById('parent-tab-mf');
+  const equitySec = document.getElementById('equity-workspace-section');
+  const mfSec = document.getElementById('mf-workspace-section');
+
+  if (equityBtn) {
+    equityBtn.classList.toggle('active', currentParentSection === 'equity');
+    equityBtn.setAttribute('aria-selected', String(currentParentSection === 'equity'));
+  }
+  if (mfBtn) {
+    mfBtn.classList.toggle('active', currentParentSection === 'mf');
+    mfBtn.setAttribute('aria-selected', String(currentParentSection === 'mf'));
+  }
+
+  if (equitySec) equitySec.style.display = currentParentSection === 'equity' ? 'block' : 'none';
+  if (mfSec) mfSec.style.display = currentParentSection === 'mf' ? 'block' : 'none';
+
+  const dailyContainers = [
+    document.querySelector('.sync-strip'),
+    document.getElementById('garp-progress-wrap'),
+    document.getElementById('global-cues-container'),
+    document.getElementById('lookup-result'),
+    document.getElementById('mc-market-open-summary'),
+    document.querySelector('.controls-card'),
+    document.getElementById('filterHint'),
+    document.getElementById('trendHint'),
+    document.getElementById('filterCountBar'),
+    document.getElementById('holdings-list-filter-bar'),
+    document.getElementById('daily-garp-score-filters'),
+    document.getElementById('content')
+  ];
+
+  if (currentParentSection === 'mf') {
+    dailyContainers.forEach(el => { if (el) el.style.display = 'none'; });
+    loadAndRenderMutualFundsView(false);
+  } else {
+    // Restore current active equity tab view
+    const currentActiveEquityBtn = document.querySelector('.main-view-tabs .view-tab-btn.active');
+    const tabName = currentActiveEquityBtn ? currentActiveEquityBtn.id.replace('tab-btn-', '') : 'daily';
+    setActiveWorkspaceTab(tabName);
+  }
+}
+
+function switchMfChildTab(childTab) {
+  currentMfChildTab = childTab === 'overlap' ? 'overlap' : 'holdings';
+  const holdingsBtn = document.getElementById('tab-btn-mf-holdings');
+  const overlapBtn = document.getElementById('tab-btn-mf-overlap');
+  const holdingsView = document.getElementById('mf-holdings-container');
+  const overlapView = document.getElementById('mf-overlap-container');
+
+  if (holdingsBtn) {
+    holdingsBtn.classList.toggle('active', currentMfChildTab === 'holdings');
+    holdingsBtn.setAttribute('aria-selected', String(currentMfChildTab === 'holdings'));
+  }
+  if (overlapBtn) {
+    overlapBtn.classList.toggle('active', currentMfChildTab === 'overlap');
+    overlapBtn.setAttribute('aria-selected', String(currentMfChildTab === 'overlap'));
+  }
+
+  if (holdingsView) holdingsView.style.display = currentMfChildTab === 'holdings' ? 'block' : 'none';
+  if (overlapView) overlapView.style.display = currentMfChildTab === 'overlap' ? 'block' : 'none';
+}
+
 function setActiveWorkspaceTab(tabName) {
-  const activeTab = ['daily', 'radar', 'charts', 'supabase', 'mf'].includes(tabName) ? tabName : 'daily';
+  const activeTab = ['daily', 'radar', 'charts', 'supabase'].includes(tabName) ? tabName : 'daily';
   const dailyBtn = document.getElementById('tab-btn-daily');
   const radarBtn = document.getElementById('tab-btn-radar');
   const chartsBtn = document.getElementById('tab-btn-charts');
   const sbBtn = document.getElementById('tab-btn-supabase');
-  const mfBtn = document.getElementById('tab-btn-mf');
 
   const radarTabEl = document.getElementById('action-radar-tab');
   const chartsTabEl = document.getElementById('analysis-charts-tab');
   const sbTabEl = document.getElementById('supabase-analytics-tab');
-  const mfTabEl = document.getElementById('mf-workspace-tab');
   const analyticsInnerEl = document.getElementById('portfolio-analytics-container');
 
   const dailyContainers = [
@@ -5305,23 +5382,20 @@ function setActiveWorkspaceTab(tabName) {
     sbBtn.classList.toggle('active', activeTab === 'supabase');
     sbBtn.setAttribute('aria-selected', String(activeTab === 'supabase'));
   }
-  if (mfBtn) {
-    mfBtn.classList.toggle('active', activeTab === 'mf');
-    mfBtn.setAttribute('aria-selected', String(activeTab === 'mf'));
-  }
 
   if (radarTabEl) radarTabEl.style.display = activeTab === 'radar' ? 'block' : 'none';
   if (chartsTabEl) chartsTabEl.style.display = activeTab === 'charts' ? 'block' : 'none';
   if (sbTabEl) sbTabEl.style.display = activeTab === 'supabase' ? 'block' : 'none';
-  if (mfTabEl) mfTabEl.style.display = activeTab === 'mf' ? 'block' : 'none';
 
   dailyContainers.forEach(el => {
     if (!el) return;
     if (el.id === 'global-cues-container' || el.id === 'mc-market-open-summary' || el.id === 'garp-progress-wrap') {
-      if (activeTab !== 'daily') el.style.display = 'none';
+      if (activeTab !== 'daily' || currentParentSection !== 'equity') el.style.display = 'none';
       return;
     }
-    el.style.display = activeTab === 'daily' ? (el.id === 'daily-garp-score-filters' ? 'flex' : '') : 'none';
+    el.style.display = (activeTab === 'daily' && currentParentSection === 'equity')
+      ? (el.id === 'daily-garp-score-filters' ? 'flex' : '')
+      : 'none';
   });
 
   if (activeTab === 'radar') {
@@ -5331,10 +5405,9 @@ function setActiveWorkspaceTab(tabName) {
     renderPortfolioAnalytics();
   } else if (activeTab === 'supabase') {
     loadAndRenderSupabaseLab(false);
-  } else if (activeTab === 'mf') {
-    loadAndRenderMutualFundsView(false);
   }
 }
+
 
 async function loadAndRenderSupabaseLab(forceReload = false) {
   const bodyEl = document.getElementById('sb-analytics-body');
@@ -5479,8 +5552,6 @@ function renderSupabaseLabView(selectedTicker) {
       if (qYr) {
         const qNum = Number(qYr[1]);
         const yrNum = qYr[2].length === 2 ? Number('20' + qYr[2]) : Number(qYr[2]);
-        // Indian FY ends in March: Q1 (Apr-Jun) & Q2 (Jul-Sep) & Q3 (Oct-Dec) belong to FY ending next calendar year;
-        // Q4 (Jan-Mar) belongs to FY ending in the same calendar year.
         const fyEndYear = qNum === 4 ? yrNum : yrNum + 1;
         return 'FY' + String(fyEndYear).slice(-2);
       }
@@ -5702,7 +5773,7 @@ function renderSupabaseLabView(selectedTicker) {
           <div class="sb-chart-title"><span>OPM % Trajectory</span><span class="sb-chart-sub">${escapeHtml(currentSbFyFilter)} Only</span></div>
           ${renderVerticalBarChart(opmBarItems, maxOpm, 'sb-vbar-fill-gold', '%')}
         </div>
-        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
+        <div style="grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; display:grid;">
           <div class="sb-chart-card" style="padding:11px 12px;">
             <div class="sb-chart-title" style="font-size:10.5px; margin-bottom:8px;"><span>Cash Flow (CFO/EBITDA %)</span><span class="sb-chart-sub">Last 2Q</span></div>
             <div style="transform:scale(0.92); transform-origin:bottom center;">
@@ -5877,25 +5948,33 @@ function renderSupabaseLabView(selectedTicker) {
   `;
 }
 
+
 checkKiteOAuthCallback();
 init();
 
 /* ==========================================================================
-   MUTUAL FUNDS HOLDINGS & STOCK OVERLAP ENGINE
+   MUTUAL FUNDS HOLDINGS & STOCK OVERLAP ENGINE (2 CHILD TABS + 12 FUNDS)
    ========================================================================== */
 let cachedMfHoldingsData = null;
 
 async function loadAndRenderMutualFundsView(forceReload = false) {
-  const bodyEl = document.getElementById('mf-workspace-body');
-  if (!bodyEl) return;
+  const holdingsBody = document.getElementById('mf-holdings-body');
+  const overlapBody = document.getElementById('mf-overlap-body');
+  if (!holdingsBody && !overlapBody) return;
 
   const backendUrl = getBackendUrl();
   if (!backendUrl) {
-    bodyEl.innerHTML = `<div class="quiet" style="color:var(--rose);">Backend URL not configured in Settings.</div>`;
+    if (holdingsBody) holdingsBody.innerHTML = `<div class="quiet" style="color:var(--rose);">Backend URL not configured in Settings.</div>`;
+    if (overlapBody) overlapBody.innerHTML = `<div class="quiet" style="color:var(--rose);">Backend URL not configured in Settings.</div>`;
     return;
   }
 
-  bodyEl.innerHTML = `<div class="quiet">Fetching Demat Mutual Fund holdings from Kite and calculating stock overlap…</div>`;
+  if (holdingsBody && (!cachedMfHoldingsData || forceReload)) {
+    holdingsBody.innerHTML = `<div class="quiet">Fetching 12 Demat Mutual Fund holdings from Kite…</div>`;
+  }
+  if (overlapBody && (!cachedMfHoldingsData || forceReload)) {
+    overlapBody.innerHTML = `<div class="quiet">Computing stock overlap matrix between direct stocks and funds…</div>`;
+  }
 
   try {
     if (!cachedMfHoldingsData || forceReload) {
@@ -5929,7 +6008,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
     const overlapData = await overlapResp.json();
     const overlappingStocks = overlapData.total_overlapping_stocks || [];
 
-    // Compute summary figures
+    // 1. Calculate overall portfolio metrics
     let totalMfVal = 0;
     let totalMfInv = 0;
     (cachedMfHoldingsData || []).forEach(h => {
@@ -5943,7 +6022,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
     const totalDirectVal = overlapData.total_direct_value || 0;
     const totalIndirectVal = overlapData.total_indirect_value || 0;
 
-    const mfCardsHtml = (cachedMfHoldingsData || []).map(h => {
+    // 2. Render CHILD TAB 1: Fund Holdings Cards
+    const mfCardsHtml = (cachedMfHoldingsData || []).map((h, i) => {
       const q = Number(h.quantity) || 0;
       const ltp = Number(h.last_price) || 0;
       const avg = Number(h.average_price) || 0;
@@ -5954,30 +6034,71 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
       const isPos = pnl >= 0;
 
       return `
-        <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px; box-shadow:var(--shadow-sm);">
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:13px 15px; box-shadow:var(--shadow-sm); min-width:0;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-            <strong style="font-size:13px; color:var(--ink);">${escapeHtml(h.fund || h.tradingsymbol)}</strong>
-            <span style="font-family:'SF Mono',monospace; font-size:11px; padding:2px 7px; border-radius:6px; background:var(--surface-soft); color:var(--ink-soft);">${escapeHtml(h.tradingsymbol)}</span>
+            <div style="min-width:0; flex:1;">
+              <span style="font-size:10px; font-weight:800; color:var(--teal); text-transform:uppercase;">Fund #${i + 1}</span>
+              <strong style="display:block; font-size:13px; color:var(--ink); line-height:1.35; margin-top:2px; word-break:break-word;">
+                ${escapeHtml(h.fund || h.tradingsymbol)}
+              </strong>
+            </div>
+            <span style="font-family:'SF Mono',monospace; font-size:10.5px; padding:2px 7px; border-radius:6px; background:var(--surface-soft); color:var(--ink-soft); white-space:nowrap; flex-shrink:0;">
+              ${escapeHtml(h.tradingsymbol)}
+            </span>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:10px; border-top:1px dashed var(--border); padding-top:8px;">
             <div>
-              <div style="font-size:10.5px; color:var(--ink-muted); text-transform:uppercase;">Current Value</div>
+              <div style="font-size:10px; color:var(--ink-muted); text-transform:uppercase; font-weight:700;">Current Value</div>
               <div style="font-family:'SF Mono',monospace; font-size:15px; font-weight:800; color:var(--ink);">₹${Math.round(cur).toLocaleString('en-IN')}</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:10.5px; color:var(--ink-muted); text-transform:uppercase;">P&amp;L</div>
-              <div style="font-family:'SF Mono',monospace; font-size:12px; font-weight:800; color:${isPos ? 'var(--emerald)' : 'var(--rose)'};">
+              <div style="font-size:10px; color:var(--ink-muted); text-transform:uppercase; font-weight:700;">Returns (P&amp;L)</div>
+              <div style="font-family:'SF Mono',monospace; font-size:12.5px; font-weight:800; color:${isPos ? 'var(--emerald)' : 'var(--rose)'};">
                 ${isPos ? '+' : ''}₹${Math.round(pnl).toLocaleString('en-IN')} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)
               </div>
             </div>
           </div>
-          <div style="font-size:11px; color:var(--ink-soft); font-family:'SF Mono',monospace; margin-top:6px; border-top:1px dashed var(--border); padding-top:6px;">
-            Units: ${q.toFixed(2)} · Avg NAV: ₹${avg.toFixed(2)} · NAV: ₹${ltp.toFixed(2)}
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-soft); font-family:'SF Mono',monospace; margin-top:6px;">
+            <span>Units: <strong>${q.toFixed(2)}</strong></span>
+            <span>Avg: <strong>₹${avg.toFixed(2)}</strong></span>
+            <span>NAV: <strong>₹${ltp.toFixed(2)}</strong></span>
           </div>
         </div>
       `;
     }).join('');
 
+    if (holdingsBody) {
+      holdingsBody.innerHTML = `
+        <div class="sb-kpi-grid" style="margin-bottom:14px;">
+          <div class="sb-kpi-box gold-accent">
+            <div class="sb-kpi-lbl">Total Mutual Fund Value</div>
+            <div class="sb-kpi-val">₹${Math.round(totalMfVal).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="sb-kpi-box">
+            <div class="sb-kpi-lbl">Active Schemes Count</div>
+            <div class="sb-kpi-val">${(cachedMfHoldingsData || []).length} Schemes</div>
+          </div>
+          <div class="sb-kpi-box gold-accent">
+            <div class="sb-kpi-lbl">Total Invested</div>
+            <div class="sb-kpi-val">₹${Math.round(totalMfInv).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="sb-kpi-box">
+            <div class="sb-kpi-lbl">Overall Unrealized P&amp;L</div>
+            <div class="sb-kpi-val" style="color:${(totalMfVal - totalMfInv) >= 0 ? 'var(--emerald)' : 'var(--rose)'};">
+              ${(totalMfVal - totalMfInv) >= 0 ? '+' : ''}₹${Math.round(totalMfVal - totalMfInv).toLocaleString('en-IN')}
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12.5px; font-weight:800; color:var(--ink); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.5px;">
+          All ${(cachedMfHoldingsData || []).length} Demat Mutual Fund Schemes
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
+          ${mfCardsHtml.length ? mfCardsHtml : `<div class="quiet">No mutual fund holdings found. Tap "Sync Kite MF Holdings" above.</div>`}
+        </div>
+      `;
+    }
+
+    // 3. Render CHILD TAB 2: Stock Overlap Matrix
     const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
 
     const overlapRowsHtml = overlappingStocks.map(item => {
@@ -6010,65 +6131,61 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
       `;
     }).join('');
 
-    bodyEl.innerHTML = `
-      <div class="sb-kpi-grid">
-        <div class="sb-kpi-box gold-accent">
-          <div class="sb-kpi-lbl">Total Mutual Fund Value</div>
-          <div class="sb-kpi-val">₹${Math.round(totalMfVal).toLocaleString('en-IN')}</div>
+    if (overlapBody) {
+      overlapBody.innerHTML = `
+        <div class="sb-kpi-grid" style="margin-bottom:14px;">
+          <div class="sb-kpi-box gold-accent">
+            <div class="sb-kpi-lbl">Overlapping Stocks Count</div>
+            <div class="sb-kpi-val">${overlappingStocks.length} Stocks</div>
+          </div>
+          <div class="sb-kpi-box">
+            <div class="sb-kpi-lbl">Direct Stock Exposure</div>
+            <div class="sb-kpi-val">₹${Math.round(totalDirectVal).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="sb-kpi-box gold-accent">
+            <div class="sb-kpi-lbl">Indirect MF Exposure</div>
+            <div class="sb-kpi-val">₹${Math.round(totalIndirectVal).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="sb-kpi-box">
+            <div class="sb-kpi-lbl">Combined Exposure</div>
+            <div class="sb-kpi-val">₹${Math.round(totalDirectVal + totalIndirectVal).toLocaleString('en-IN')}</div>
+          </div>
         </div>
-        <div class="sb-kpi-box">
-          <div class="sb-kpi-lbl">Active MF Schemes</div>
-          <div class="sb-kpi-val">${(cachedMfHoldingsData || []).length}</div>
-        </div>
-        <div class="sb-kpi-box gold-accent">
-          <div class="sb-kpi-lbl">Overlapping Stocks Count</div>
-          <div class="sb-kpi-val">${overlappingStocks.length} Stocks</div>
-        </div>
-        <div class="sb-kpi-box">
-          <div class="sb-kpi-lbl">Indirect MF Exposure (Overlap)</div>
-          <div class="sb-kpi-val">₹${Math.round(totalIndirectVal).toLocaleString('en-IN')}</div>
-        </div>
-      </div>
 
-      <div class="sb-insight-box">
-        <div class="sb-insight-head">✦ Mutual Fund vs. Direct Equity Overlap Analysis</div>
-        <ul class="sb-insight-list">
-          <li>Found <strong>${overlappingStocks.length} stocks</strong> in your portfolio that are simultaneously held by your active mutual fund schemes.</li>
-          <li>Your direct stock value in these overlapping names is <strong>₹${Math.round(totalDirectVal).toLocaleString('en-IN')}</strong>, plus an estimated <strong>₹${Math.round(totalIndirectVal).toLocaleString('en-IN')}</strong> held indirectly inside your funds.</li>
-          <li>Combined total exposure across both direct stocks and mutual funds stands at <strong>₹${Math.round(totalDirectVal + totalIndirectVal).toLocaleString('en-IN')}</strong>.</li>
-        </ul>
-      </div>
+        <div class="sb-insight-box">
+          <div class="sb-insight-head">✦ Stock Concentration Takeaways</div>
+          <ul class="sb-insight-list">
+            <li>Identified <strong>${overlappingStocks.length} stocks</strong> in your direct portfolio that are also held inside your active mutual fund schemes.</li>
+            <li>Direct equity value in overlapping names is <strong>₹${Math.round(totalDirectVal).toLocaleString('en-IN')}</strong>, with an additional <strong>₹${Math.round(totalIndirectVal).toLocaleString('en-IN')}</strong> held indirectly via funds.</li>
+            <li>Total effective exposure across both direct stocks and mutual funds stands at <strong>₹${Math.round(totalDirectVal + totalIndirectVal).toLocaleString('en-IN')}</strong>.</li>
+          </ul>
+        </div>
 
-      <div style="font-size:13px; font-weight:800; color:var(--sb-lavender-ink); margin:18px 0 10px; text-transform:uppercase; letter-spacing:0.5px;">
-        ✦ Stock Overlap Matrix (Direct Holdings vs. Fund Weights)
-      </div>
-      <div class="sb-table-wrap">
-        <table class="sb-table">
-          <thead>
-            <tr>
-              <th>Stock</th>
-              <th style="text-align:center;">GARP</th>
-              <th style="text-align:center;">Direct Qty</th>
-              <th style="text-align:right;">Direct Value</th>
-              <th>Holding Mutual Funds &amp; Weights (%)</th>
-              <th style="text-align:right;">Total Exposure (₹)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${overlapRowsHtml.length ? overlapRowsHtml : `<tr><td colspan="6" style="text-align:center; padding:16px;">No overlapping holdings found between your direct stocks and mutual funds.</td></tr>`}
-          </tbody>
-        </table>
-      </div>
-
-      <div style="font-size:13px; font-weight:800; color:var(--sb-lavender-ink); margin:24px 0 10px; text-transform:uppercase; letter-spacing:0.5px;">
-        ✦ Demat Mutual Fund Schemes
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; margin-bottom:14px;">
-        ${mfCardsHtml.length ? mfCardsHtml : `<div class="quiet">No mutual fund schemes retrieved yet. Tap "Sync Kite MF Holdings" above.</div>`}
-      </div>
-    `;
+        <div style="font-size:12.5px; font-weight:800; color:var(--ink); margin:18px 0 10px; text-transform:uppercase; letter-spacing:0.5px;">
+          ✦ Stock Overlap Matrix (Direct vs. Indirect Fund Weights)
+        </div>
+        <div class="sb-table-wrap">
+          <table class="sb-table">
+            <thead>
+              <tr>
+                <th>Stock</th>
+                <th style="text-align:center;">GARP</th>
+                <th style="text-align:center;">Direct Qty</th>
+                <th style="text-align:right;">Direct Value</th>
+                <th>Holding Mutual Funds &amp; Weights (%)</th>
+                <th style="text-align:right;">Total Exposure (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${overlapRowsHtml.length ? overlapRowsHtml : `<tr><td colspan="6" style="text-align:center; padding:16px;">No overlapping holdings found between your direct stocks and mutual funds.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
 
   } catch (err) {
-    bodyEl.innerHTML = `<div class="quiet" style="color:var(--rose);">Error computing mutual fund overlap: ${escapeHtml(String(err))}</div>`;
+    if (holdingsBody) holdingsBody.innerHTML = `<div class="quiet" style="color:var(--rose);">Error loading mutual funds: ${escapeHtml(String(err))}</div>`;
+    if (overlapBody) overlapBody.innerHTML = `<div class="quiet" style="color:var(--rose);">Error computing overlap: ${escapeHtml(String(err))}</div>`;
   }
 }

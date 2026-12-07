@@ -1341,7 +1341,7 @@
   }
   @media (min-width: 768px) {
     .radar-body .radar-grid {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
   .radar-body .radar-tile {
@@ -1361,7 +1361,7 @@
   /* 4 Compact Pastel Mini-Metric Tiles (PEG, PAT(2Q), REV(2Q), CFO/EBITDA) */
   .mini-tiles-grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .mini-tile {
@@ -2473,7 +2473,7 @@
   }
   .main-view-tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
     box-sizing: border-box;
     gap: 4px;
@@ -2578,6 +2578,79 @@
     display: none !important;
   }
 
+
+  /* Parent Section Tabs (Equity vs Mutual Funds) */
+  .parent-nav-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 12px 0 10px;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 6px;
+  }
+  .parent-tab-btn {
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    padding: 8px 18px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .parent-tab-btn:hover {
+    color: var(--ink);
+    background: var(--surface-soft);
+  }
+  .parent-tab-btn.active#parent-tab-equity {
+    background: var(--surface);
+    color: var(--teal);
+    border-color: var(--teal);
+    box-shadow: var(--shadow-sm);
+  }
+  .parent-tab-btn.active#parent-tab-mf {
+    background: var(--surface);
+    color: #10B981;
+    border-color: #10B981;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .mf-sub-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 100px;
+    padding: 4px;
+    margin: 4px 0 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .mf-subtab-btn {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 16px;
+    border-radius: 100px;
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .mf-subtab-btn:hover { color: var(--ink); background: var(--surface-soft); }
+  .mf-subtab-btn.active {
+    background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3);
+  }
+
 </style>
 </head>
 <body>
@@ -2635,64 +2708,87 @@
 
 <main class="app-shell">
 
-
-  <!-- Main Workspace Tabs: Daily Ledger, Action Radar, Analysis Charts, Supabase Lab -->
-  <div class="main-view-tabs" role="tablist" aria-label="Workspace Views">
-    <button type="button" class="view-tab-btn tab-daily active" id="tab-btn-daily" role="tab" aria-selected="true">📰 Daily Ledger</button>
-    <button type="button" class="view-tab-btn tab-radar" id="tab-btn-radar" role="tab" aria-selected="false">🎯 Action Radar</button>
-    <button type="button" class="view-tab-btn tab-charts" id="tab-btn-charts" role="tab" aria-selected="false">📊 Analysis Charts</button>
-    <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Lab</button>
-    <button type="button" class="view-tab-btn tab-mf" id="tab-btn-mf" role="tab" aria-selected="false">✦ Mutual Funds</button>
+  <!-- Parent Section Navigation (Default: Equity Portfolio) -->
+  <div class="parent-nav-wrap" role="tablist" aria-label="Main Portfolio Sections">
+    <button type="button" class="parent-tab-btn active" id="parent-tab-equity" role="tab" aria-selected="true">
+      <span>📈</span> <span>Equity Portfolio</span>
+    </button>
+    <button type="button" class="parent-tab-btn" id="parent-tab-mf" role="tab" aria-selected="false">
+      <span>✦</span> <span>Mutual Funds</span>
+    </button>
   </div>
 
-  <!-- Dedicated Action Radar Tab -->
-  <div id="action-radar-tab" class="radar-tab-shell" style="display: none;" role="tabpanel">
-    <div id="action-radar-container"></div>
-  </div>
+  <!-- ==================== 1. PARENT: EQUITY WORKSPACE ==================== -->
+  <div id="equity-workspace-section">
+    <!-- Equity Subview Tabs: Daily Ledger, Action Radar, Analysis Charts, Supabase Lab -->
+    <div class="main-view-tabs" role="tablist" aria-label="Equity Views">
+      <button type="button" class="view-tab-btn tab-daily active" id="tab-btn-daily" role="tab" aria-selected="true">📰 Daily Ledger</button>
+      <button type="button" class="view-tab-btn tab-radar" id="tab-btn-radar" role="tab" aria-selected="false">🎯 Action Radar</button>
+      <button type="button" class="view-tab-btn tab-charts" id="tab-btn-charts" role="tab" aria-selected="false">📊 Analysis Charts</button>
+      <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Lab</button>
+    </div>
 
-  <!-- Dedicated Analysis Charts Tab -->
-  <div id="analysis-charts-tab" class="charts-tab-shell" style="display: none;" role="tabpanel">
-    <div id="portfolio-analytics-container"></div>
-    <div id="portfolio-drilldown-container" style="display: none; margin: 0 0 16px;"></div>
-  </div>
+    <!-- Dedicated Action Radar Tab -->
+    <div id="action-radar-tab" class="radar-tab-shell" style="display: none;" role="tabpanel">
+      <div id="action-radar-container"></div>
+    </div>
 
-  <!-- Dedicated Supabase Analytics Lab Tab -->
-  <div id="supabase-analytics-tab" class="sb-lab-shell" style="display: none;" role="tabpanel">
-    <div class="sb-lab-header">
-      <div class="sb-lab-title">
-        <span>✦ Supabase Historical &amp; Quarterly Analytics</span>
-        <span class="sb-gold-pill">Core vs. Cyclical · FY Quarters</span>
+    <!-- Dedicated Analysis Charts Tab -->
+    <div id="analysis-charts-tab" class="charts-tab-shell" style="display: none;" role="tabpanel">
+      <div id="portfolio-analytics-container"></div>
+      <div id="portfolio-drilldown-container" style="display: none; margin: 0 0 16px;"></div>
+    </div>
+
+    <!-- Dedicated Supabase Analytics Lab Tab -->
+    <div id="supabase-analytics-tab" class="sb-lab-shell" style="display: none;" role="tabpanel">
+      <div class="sb-lab-header">
+        <div class="sb-lab-title">
+          <span>✦ Supabase Historical &amp; Quarterly Analytics</span>
+          <span class="sb-gold-pill">Core vs. Cyclical · FY Quarters</span>
+        </div>
+        <div class="sb-toolbar" style="margin-bottom:0;">
+          <select id="sb-stock-select" class="sb-select" aria-label="Select stock for Supabase analysis">
+            <option value="">All Portfolio Overview</option>
+          </select>
+          <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
+        </div>
       </div>
-      <div class="sb-toolbar" style="margin-bottom:0;">
-        <select id="sb-stock-select" class="sb-select" aria-label="Select stock for Supabase analysis">
-          <option value="">All Portfolio Overview</option>
-        </select>
-        <button type="button" id="sb-reload-btn" class="sb-refresh-btn">↻ Sync Supabase Data</button>
+      <div class="sb-style-tabs trend-toolbar" role="tablist" aria-label="Stock Classification Filter" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+        <button type="button" class="chip sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
+        <button type="button" class="chip sb-style-tab" data-sb-style="core" id="sb-style-core">Core Compounders</button>
+        <button type="button" class="chip sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">Cyclical Stocks</button>
+      </div>
+      <div id="sb-analytics-body">
+        <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
       </div>
     </div>
-    <div class="sb-style-tabs trend-toolbar" role="tablist" aria-label="Stock Classification Filter" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
-      <button type="button" class="chip sb-style-tab active" data-sb-style="all" id="sb-style-all">All Stocks</button>
-      <button type="button" class="chip sb-style-tab" data-sb-style="core" id="sb-style-core">Core Compounders</button>
-      <button type="button" class="chip sb-style-tab" data-sb-style="cyclical" id="sb-style-cyclical">Cyclical Stocks</button>
-    </div>
-    <div id="sb-analytics-body">
-      <div class="quiet">Switch to this tab to load quarterly &amp; historical snapshot analytics from Supabase.</div>
-    </div>
   </div>
 
-  <!-- Dedicated Mutual Funds Holdings & Stock Overlap Tab -->
-  <div id="mf-workspace-tab" class="sb-lab-shell" style="display: none;" role="tabpanel">
-    <div class="sb-lab-header">
-      <div class="sb-lab-title">
-        <span>✦ Mutual Fund Holdings &amp; Stock Overlap</span>
-        <span class="sb-gold-pill">Direct Stocks vs. Mutual Fund Portfolio</span>
+  <!-- ==================== 2. PARENT: MUTUAL FUNDS WORKSPACE ==================== -->
+  <div id="mf-workspace-section" style="display: none;">
+    <!-- Mutual Funds Child Tabs: Fund Holdings vs Stock Overlap -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
+      <div class="mf-sub-tabs" role="tablist" aria-label="Mutual Fund Views">
+        <button type="button" class="mf-subtab-btn active" id="tab-btn-mf-holdings" role="tab" aria-selected="true">💼 Fund Holdings</button>
+        <button type="button" class="mf-subtab-btn" id="tab-btn-mf-overlap" role="tab" aria-selected="false">✦ Stock Overlap Matrix</button>
       </div>
-      <div class="sb-toolbar" style="margin-bottom:0;">
+      <div>
         <button type="button" id="mf-sync-btn" class="sb-refresh-btn">↻ Sync Kite MF Holdings</button>
       </div>
     </div>
-    <div id="mf-workspace-body">
-      <div class="quiet">Switch to this tab to analyze stock overlap across your mutual funds and direct holdings.</div>
+
+    <!-- Child View 1: Fund Holdings -->
+    <div id="mf-holdings-container">
+      <div id="mf-holdings-body">
+        <div class="quiet">Loading Demat mutual fund schemes…</div>
+      </div>
+    </div>
+
+    <!-- Child View 2: Stock Overlap -->
+    <div id="mf-overlap-container" style="display: none;">
+      <div id="mf-overlap-body">
+        <div class="quiet">Computing stock overlap matrix between direct stocks and funds…</div>
+      </div>
     </div>
   </div>
 
