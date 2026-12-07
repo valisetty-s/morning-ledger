@@ -5961,7 +5961,7 @@ checkKiteOAuthCallback();
 init();
 
 /* ==========================================================================
-   MUTUAL FUNDS HOLDINGS & STOCK OVERLAP ENGINE (REAL KITE / USER DATA ONLY)
+   MUTUAL FUNDS HOLDINGS & STOCK OVERLAP ENGINE (LIVE KITE SESSION ONLY)
    ========================================================================== */
 let cachedMfHoldingsData = null;
 
@@ -6001,26 +6001,24 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
   }
 
   if (holdingsBody && (!cachedMfHoldingsData || forceReload)) {
-    holdingsBody.innerHTML = `<div class="quiet">Fetching mutual fund holdings from your Kite session…</div>`;
+    holdingsBody.innerHTML = `<div class="quiet">Fetching mutual fund holdings from Kite API…</div>`;
   }
   if (overlapBody && (!cachedMfHoldingsData || forceReload)) {
-    overlapBody.innerHTML = `<div class="quiet">Checking stock overlap against your direct holdings…</div>`;
+    overlapBody.innerHTML = `<div class="quiet">Evaluating overlap against your direct equity holdings…</div>`;
   }
 
   let kiteAuthError = null;
-  let fetchedFromKite = false;
+  const activeProf = getActiveProfile();
 
   try {
     if (!cachedMfHoldingsData || forceReload) {
-      const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(getActiveProfile())}`);
-      const data = await resp.json();
+      const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}`);
+      const data = await resp.json().catch(() => ({}));
       if (resp.ok && data.status === 'success' && Array.isArray(data.data)) {
         cachedMfHoldingsData = data.data;
         setSavedUserMfHoldings(data.data);
-        fetchedFromKite = true;
       } else {
-        kiteAuthError = data.error || `Kite MF endpoint returned HTTP ${resp.status}`;
-        if (!cachedMfHoldingsData) cachedMfHoldingsData = [];
+        kiteAuthError = data.error || data.message || `Kite MF API returned HTTP ${resp.status}`;
       }
     }
 
@@ -6053,7 +6051,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
           mf_holdings: mfList
         })
       });
-      const overlapData = await overlapResp.json();
+      const overlapData = await overlapResp.json().catch(() => ({}));
       if (overlapResp.ok && overlapData.status === 'success') {
         overlappingStocks = overlapData.total_overlapping_stocks || [];
         totalDirectVal = overlapData.total_direct_value || 0;
@@ -6077,7 +6075,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
       const avg = Number(h.average_price) || 0;
       const cur = q * ltp;
       const inv = q * avg;
-      const pnl = cur - inv;
+      const pnl = h.pnl != null ? Number(h.pnl) : (cur - inv);
       const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
       const isPos = pnl >= 0;
 
@@ -6085,7 +6083,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:13px 15px; box-shadow:var(--shadow-sm); min-width:0;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div style="min-width:0; flex:1;">
-              <span style="font-size:10px; font-weight:800; color:var(--teal); text-transform:uppercase;">Scheme #${i + 1}</span>
+              <span style="font-size:10px; font-weight:800; color:var(--teal); text-transform:uppercase;">Scheme #${i + 1}${h.folio ? ` · Folio ${escapeHtml(h.folio)}` : ''}</span>
               <strong style="display:block; font-size:13px; color:var(--ink); line-height:1.35; margin-top:2px; word-break:break-word;">
                 ${escapeHtml(h.fund || h.tradingsymbol || 'Unnamed Scheme')}
               </strong>
@@ -6117,8 +6115,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
 
     const statusBannerHtml = kiteAuthError
       ? `<div class="sb-insight-box" style="border-color:var(--rose-border); background:var(--rose-bg); margin-bottom:14px;">
-           <div class="sb-insight-head" style="color:var(--rose);">⚠ Kite Session Required for Live MF Holdings</div>
-           <div style="font-size:12.5px; color:var(--ink);">${escapeHtml(kiteAuthError)} — Log in to Kite in Settings and tap <strong>↻ Sync Kite MF Holdings</strong> to load your actual mutual fund schemes.</div>
+           <div class="sb-insight-head" style="color:var(--rose);">⚠ Kite Session / MF Fetch Status (${escapeHtml(activeProf)})</div>
+           <div style="font-size:12.5px; color:var(--ink);">${escapeHtml(kiteAuthError)} — Open <strong>Settings</strong>, complete Kite login so the backend holds a live session token, and click <strong>↻ Sync Kite MF Holdings</strong>.</div>
          </div>`
       : '';
 
@@ -6146,7 +6144,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
           </div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
-          ${mfCardsHtml.length ? mfCardsHtml : `<div class="quiet">No mutual fund holdings found in your active Kite session yet. Connect Kite in Settings and tap "↻ Sync Kite MF Holdings".</div>`}
+          ${mfCardsHtml.length ? mfCardsHtml : `<div class="quiet">No mutual fund schemes loaded from Kite yet. Log in via Kite in Settings and click "↻ Sync Kite MF Holdings".</div>`}
         </div>
       `;
     }
