@@ -2552,9 +2552,17 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
     Store.setCache(newsData);
   }
 
+  if (Array.isArray(data.mf_holdings)) {
+    cachedMfHoldingsData = data.mf_holdings;
+    if (typeof setSavedUserMfHoldings === 'function') {
+      setSavedUserMfHoldings(data.mf_holdings);
+    }
+  }
+
   const userName = (data.user && data.user.user_name) || 'your account';
+  const mfCountNote = Array.isArray(data.mf_holdings) ? ` & ${data.mf_holdings.length} MF schemes` : '';
   showKiteStatus(
-    `✓ Imported ${holdings.length} holdings from ${userName} account`,
+    `✓ Imported ${holdings.length} holdings${mfCountNote} from ${userName} account`,
     'success'
   );
 
