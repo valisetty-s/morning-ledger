@@ -729,6 +729,8 @@
     font-size: 11.5px;
     cursor: pointer;
     transition: all 0.15s ease;
+    max-width: 100%;
+    word-break: break-word;
   }
   .bar-legend-pill:hover {
     background: var(--surface);
@@ -796,12 +798,13 @@
     font-size: 12px;
     cursor: pointer;
     transition: all 0.15s ease;
+    gap: 8px;
   }
   .legend-row:hover { background: var(--surface); border-color: var(--teal); }
-  .legend-left { display: flex; align-items: center; gap: 8px; }
-  .legend-name { font-weight: 700; color: var(--ink); }
-  .legend-count { font-size: 10.5px; color: var(--ink-muted); }
-  .legend-right { font-family: 'SF Mono', monospace; font-weight: 700; color: var(--ink); display: flex; gap: 8px; }
+  .legend-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .legend-name { font-weight: 700; color: var(--ink); word-break: break-word; }
+  .legend-count { font-size: 10.5px; color: var(--ink-muted); white-space: nowrap; }
+  .legend-right { font-family: 'SF Mono', monospace; font-weight: 700; color: var(--ink); display: flex; gap: 8px; flex-shrink: 0; }
   .legend-amt { color: var(--ink-soft); font-weight: 500; font-size: 11px; }
 
   /* Segregated P&L Details inside Hero */
@@ -832,9 +835,10 @@
     padding: 9px 11px;
     cursor: pointer;
     transition: all 0.15s ease;
+    min-width: 0;
   }
   .pnl-stat-card:hover { border-color: var(--teal); background: var(--surface); box-shadow: var(--shadow-sm); }
-  .pnl-card-title { font-size: 11.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .pnl-card-title { font-size: 11.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; margin-bottom: 5px; min-width: 0; word-break: break-word; }
   .pnl-card-metrics { display: flex; justify-content: space-between; align-items: baseline; }
   .pnl-card-val { font-family: 'SF Mono', monospace; font-size: 13.5px; font-weight: 800; }
   .pnl-card-sub { font-size: 10.5px; font-family: 'SF Mono', monospace; font-weight: 700; }

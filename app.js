@@ -122,9 +122,10 @@ const SECTOR_COLORS = {
 const SECTOR_MAP = {
   "ACUTAAS": "Specialty & Fluorine Chemicals",
   "ADFFOODS": "Specialty Fats, Coffee & Packaged Foods",
-  "AEQUS": "Precision CNC & Industrial Machinery",
-  "AEROFLEX": "Precision CNC & Industrial Machinery",
+  "AEQUS": "Aerospace Engineering",
+  "AEROFLEX": "AI Hardware, Cloud Compute & Data Centers",
   "AETHER": "Specialty & Fluorine Chemicals",
+  "AFFLE": "Digital Media & Music IP",
   "AIAENG": "Precision CNC & Industrial Machinery",
   "APLAPOLLO": "Industrial Pipes & Metal Tubes",
   "APOLLO": "Defense & Naval Shipbuilding",
@@ -155,6 +156,7 @@ const SECTOR_MAP = {
   "DATAPATTNS": "Defense & Naval Shipbuilding",
   "DEEPAKNTR": "Specialty & Fluorine Chemicals",
   "DEEPINDS": "Power Grid, Transformers & Clean Energy",
+  "DHOOTTRANS": "Auto Components & EV",
   "DIACABS": "Power Grid, Transformers & Clean Energy",
   "E2E": "AI Hardware, Cloud Compute & Data Centers",
   "EBGNG": "AI Hardware, Cloud Compute & Data Centers",
@@ -223,7 +225,7 @@ const SECTOR_MAP = {
   "QPOWER": "Power Grid, Transformers & Clean Energy",
   "RAINBOW": "Hospitals & Diagnostic Services",
   "RATNAVEER": "Precision CNC & Industrial Machinery",
-  "RAYMOND": "Textiles & Technical Apparel",
+  "RAYMOND": "Defense & Naval Shipbuilding",
   "ROSSTECH": "Defense & Naval Shipbuilding",
   "RPEL": "Commodity Recycling & Consumables",
   "RRKABEL": "Power Grid, Transformers & Clean Energy",
@@ -278,6 +280,34 @@ const SECTOR_MAP = {
   "ZENTEC": "Defense & Naval Shipbuilding",
   "ZYDUSLIFE": "Pharma APIs, CDMO & Formulations"
 };
+
+const HIGH_TAILWIND_SECTORS = new Set([
+  "Defense & Naval Shipbuilding",
+  "Port Dredging & Marine Vessels",
+  "Precision CNC & Industrial Machinery",
+  "Medical Devices & Drug Delivery Polymers",
+  "Pharma APIs, CDMO & Formulations",
+  "Hospitals & Diagnostic Services",
+  "Specialty & Fluorine Chemicals",
+  "Power Grid, Transformers & Clean Energy",
+  "AI Hardware, Cloud Compute & Data Centers",
+  "EMS (Electronic Manufacturing Services)",
+  "Auto Components & EV"
+]);
+
+const MOD_TAILWIND_SECTORS = new Set([
+  "Financial Market Infrastructure & FinTech",
+  "Financials & NBFC",
+  "Telecom & Optical Fibre",
+  "Gems & Jewellery",
+  "Home Services & Consumer Tech",
+  "Beauty, Eyewear & Fashion Retail",
+  "Specialty Fats, Coffee & Packaged Foods",
+  "Hospitality & Resorts",
+  "Industrial Pipes & Metal Tubes",
+  "HVAC, Cooling & Industrial Packaging",
+  "Water & Wastewater Treatment EPC"
+]);
 
 function getCleanTicker(ticker) {
   if (!ticker) return '';
@@ -1121,7 +1151,33 @@ function renderPortfolioAnalytics() {
   let slices = [];
   const denominator = totalCurrentVal > 0 ? totalCurrentVal : (totalInvested > 0 ? totalInvested : 1);
 
-  if (currentAnalyticsMode === 'tier') {
+  if (currentAnalyticsMode === 'hightailwind') {
+    const isHighTailwind = (sec) => HIGH_TAILWIND_SECTORS.has(sec);
+    const isModTailwind = (sec) => MOD_TAILWIND_SECTORS.has(sec);
+
+    const highList = enriched.filter(i => isHighTailwind(i.sector));
+    const modList = enriched.filter(i => !isHighTailwind(i.sector) && isModTailwind(i.sector));
+    const otherList = enriched.filter(i => !isHighTailwind(i.sector) && !isModTailwind(i.sector));
+
+    const calcGroup = (arr, key, name, color) => {
+      const val = arr.reduce((acc, r) => acc + (r.currentVal || r.invested), 0);
+      const inv = arr.reduce((acc, r) => acc + r.invested, 0);
+      const pnl = val - inv;
+      const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+      return {
+        key, name, val, inv, pnl, pnlPct,
+        pnlContribution: totalPnL !== 0 ? (pnl / totalPnL) * 100 : 0,
+        count: arr.length, pct: (val / denominator) * 100, color, items: arr
+      };
+    };
+
+    slices = [
+      calcGroup(highList, "HighTailwind", "High Tailwind Sectors", "#0F766E"),
+      calcGroup(modList, "ModTailwind", "Moderate Tailwind Sectors", "#4F46E5"),
+      calcGroup(otherList, "OtherSectors", `Cyclical / Other (${otherList.length})`, "#94A3B8")
+    ].filter(s => s.val > 0 || s.count > 0);
+
+  } else if (currentAnalyticsMode === 'tier') {
     const tierMap = {
       "Compounders": { name: "Compounders", val: 0, inv: 0, count: 0, color: TIER_COLORS["Compounders"], items: [] },
       "Top30":       { name: "Accumulate",  val: 0, inv: 0, count: 0, color: TIER_COLORS["Top30"], items: [] },
@@ -1517,6 +1573,7 @@ function renderPortfolioAnalytics() {
 
       <div class="analytics-toggle-group">
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'mcap' ? 'active' : ''}" id="btn-chart-mcap">Market Cap</button>
+        <button class="chart-toggle-btn ${currentAnalyticsMode === 'hightailwind' ? 'active' : ''}" id="btn-chart-hightailwind">High Tailwind</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'tier' ? 'active' : ''}" id="btn-chart-tier">By Tier</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'sector' ? 'active' : ''}" id="btn-chart-sector">By Sector</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top50' ? 'active' : ''}" id="btn-chart-top50">Top 50</button>
@@ -1581,6 +1638,7 @@ function renderPortfolioAnalytics() {
       if (drilldownContainer) drilldownContainer.style.display = 'none';
     });
   };
+  bindMode('btn-chart-hightailwind', 'hightailwind');
   bindMode('btn-chart-tier', 'tier');
   bindMode('btn-chart-sector', 'sector');
   bindMode('btn-chart-top50', 'top50');
@@ -4417,33 +4475,27 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     // 8. Gate 8: Sector Tailwinds (Max 15 pts, derived directly from SECTOR_MAP!)
     const sector = SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || "Other";
     let g8 = 5;
- const HIGH_TAILWIND_SECTORS = new Set([
-  "Defense & Naval Shipbuilding",
-  "Port Dredging & Marine Vessels",
-  "Precision CNC & Industrial Machinery",
-  "Medical Devices & Drug Delivery Polymers",
-  "Pharma APIs, CDMO & Formulations",
-  "Hospitals & Diagnostic Services",
-  "Specialty & Fluorine Chemicals",
-  "Power Grid, Transformers & Clean Energy",
-  "AI Hardware, Cloud Compute & Data Centers",
-  "EMS (Electronic Manufacturing Services)",
-  "Auto Components & EV"
-]);
+    const HIGH_TAILWIND_SECTORS = new Set([
+      "Defense & Naval Shipbuilding",
+      "Port Dredging & Marine Vessels",
+      "Precision CNC & Industrial Machinery",
+      "Specialty Chemicals & Fats",
+      "Pharma & Medical Devices",
+      "Power Grid & Clean Energy",
+      "Data Center & IT",
+      "EMS",
+      "Auto Components & EV"
+    ]);
+    const MOD_TAILWIND_SECTORS = new Set([
+      "Financial Market Infrastructure",
+      "Financials & NBFC",
+      "Telecom & Fibre",
+      "Gems & Jewellery",
+      "Home Services & Consumer Tech",
+      "Beauty & Fashion Retail",
+      "Hospitality & Resorts"
+    ]);
 
-const MOD_TAILWIND_SECTORS = new Set([
-  "Financial Market Infrastructure & FinTech",
-  "Financials & NBFC",
-  "Telecom & Optical Fibre",
-  "Gems & Jewellery",
-  "Home Services & Consumer Tech",
-  "Beauty, Eyewear & Fashion Retail",
-  "Specialty Fats, Coffee & Packaged Foods",
-  "Hospitality & Resorts",
-  "Industrial Pipes & Metal Tubes",
-  "HVAC, Cooling & Industrial Packaging",
-  "Water & Wastewater Treatment EPC"
-]);
     if (HIGH_TAILWIND_SECTORS.has(sector)) {
       g8 = 15;
     } else if (MOD_TAILWIND_SECTORS.has(sector)) {
@@ -5008,21 +5060,24 @@ function buildInputsFromDbSnapshot(ticker, dbSnap, targetScore) {
   const cleanT = getCleanTicker(ticker || '').toUpperCase();
   const sector = SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || 'Other';
   const HIGH_TAILWIND_SECTORS = new Set([
-    'Aerospace & Defense',
-    'Capital Goods & Power Grid',
-    'Specialty & Green Chemistry',
-    'AI Cooling, Data Center & IT',
+    'Defense & Naval Shipbuilding',
+    'Port Dredging & Marine Vessels',
+    'Precision CNC & Industrial Machinery',
+    'Specialty Chemicals & Fats',
+    'Pharma & Medical Devices',
+    'Power Grid & Clean Energy',
+    'Data Center & IT',
     'EMS',
-    'Healthcare & Pharma',
-    'Auto Ancillary & EV',
-    'Clean Energy & Renewables'
+    'Auto Components & EV'
   ]);
   const MOD_TAILWIND_SECTORS = new Set([
-    'Financial Tollbooths',
+    'Financial Market Infrastructure',
     'Financials & NBFC',
-    'Telecom & Fibre Optic',
-    'Jewellery & Certification',
-    'Digital IP, Media & Consumer'
+    'Telecom & Fibre',
+    'Gems & Jewellery',
+    'Home Services & Consumer Tech',
+    'Beauty & Fashion Retail',
+    'Hospitality & Resorts'
   ]);
 
   let g8 = '5';
