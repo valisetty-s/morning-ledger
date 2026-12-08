@@ -1177,10 +1177,10 @@ function renderPortfolioAnalytics() {
       }
       const list = mode === 'sell' ? urgentSellItems : urgentBuyItems;
       const heading = mode === 'sell'
-        ? `🚨 Urgent Sell / Trim — Factor & DMA Breakdown (${list.length})`
-        : `🟢 Urgent Buy — Factor & DMA Breakdown (${list.length})`;
+        ? `🚨 Urgent Sell / Trim — Stock Cards, News & DMA Analysis (${list.length})`
+        : `🟢 Urgent Buy — Stock Cards, News & DMA Analysis (${list.length})`;
 
-      const rowsHtml = list.length
+      const cardsHtml = list.length
         ? list.map(it => {
             const garpTxt = it.garp != null ? `${it.garp}/100` : '—';
             const pegTxt = it.peg != null ? `${it.peg.toFixed(2)}` : '—';
@@ -1188,26 +1188,32 @@ function renderPortfolioAnalytics() {
             const d20 = it.dmaInfo ? it.dmaInfo.d20Status : '—';
             const d50 = it.dmaInfo ? it.dmaInfo.d50Status : '—';
             const d200 = it.dmaInfo ? it.dmaInfo.d200Status : '—';
-            const factorsHtml = (it.factors || []).map(f => `<li style="margin-bottom:2px;">${escapeHtml(f)}</li>`).join('');
+            const factorsHtml = (it.factors || []).map(f => `<li>${escapeHtml(f)}</li>`).join('');
+
+            const matchedStock = it.stockObj
+              || (newsData && Array.isArray(newsData.results)
+                  ? newsData.results.find(r => getCleanTicker(r.ticker).toUpperCase() === getCleanTicker(it.ticker).toUpperCase())
+                  : null)
+              || { ticker: it.ticker, company: it.company || it.ticker, tier: 'Watch', articles: [], quote: null };
+
+            const ledgerCardHtml = typeof renderEntry === 'function' ? renderEntry(matchedStock) : '';
+
             return `
-              <div style="padding:11px 13px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface-soft); margin-bottom:8px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                  <div>
-                    <button type="button" class="urgent-analyze-stock-link" data-open-lookup="${escapeHtml(it.ticker)}" style="background:none; border:none; padding:0; font-family:'SF Mono',monospace; font-weight:800; font-size:13px; color:var(--teal); text-decoration:underline; cursor:pointer;">${escapeHtml(it.ticker)}</button>
-                    <span style="font-size:12px; color:var(--ink-soft); margin-left:6px;">${escapeHtml(it.company || it.ticker)}</span>
-                  </div>
+              <div style="padding:12px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface-soft); margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed var(--border);">
                   <div style="display:flex; gap:6px; flex-wrap:wrap; font-family:'SF Mono',monospace; font-size:11px;">
                     <span class="ribbon-fund-pill">GARP: <strong>${escapeHtml(garpTxt)}</strong></span>
                     <span class="ribbon-fund-pill">PEG: <strong>${escapeHtml(pegTxt)}</strong></span>
                     <span class="ribbon-fund-pill">DMAs: <strong>${escapeHtml(dmaSum)}</strong></span>
                   </div>
+                  <div style="font-size:11px; font-family:'SF Mono',monospace; color:var(--ink-soft);">
+                    20D: <strong>${escapeHtml(d20)}</strong> · 50D: <strong>${escapeHtml(d50)}</strong> · 200D: <strong>${escapeHtml(d200)}</strong>
+                  </div>
                 </div>
-                <div style="font-size:11px; font-family:'SF Mono',monospace; color:var(--ink-soft); margin-bottom:6px;">
-                  20D: <strong>${escapeHtml(d20)}</strong> · 50D: <strong>${escapeHtml(d50)}</strong> · 200D: <strong>${escapeHtml(d200)}</strong>
-                </div>
-                <ul style="margin-left:16px; font-size:11.5px; color:var(--ink); line-height:1.4;">
+                <ul style="margin:0 0 10px 16px; font-size:11.5px; color:var(--ink); line-height:1.45;">
                   ${factorsHtml}
                 </ul>
+                <div class="urgent-reused-ledger-card">${ledgerCardHtml}</div>
               </div>
             `;
           }).join('')
@@ -1215,11 +1221,11 @@ function renderPortfolioAnalytics() {
 
       box.innerHTML = `
         <div style="margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <strong style="font-size:12.5px; color:var(--ink);">${escapeHtml(heading)}</strong>
             <button type="button" id="urgent-analysis-close-btn" style="background:none; border:none; color:var(--ink-soft); font-size:11px; font-weight:700; cursor:pointer;">✕ Close</button>
           </div>
-          ${rowsHtml}
+          ${cardsHtml}
         </div>
       `;
 
@@ -1229,14 +1235,22 @@ function renderPortfolioAnalytics() {
         box.innerHTML = '';
       });
 
-      box.querySelectorAll('[data-open-lookup]').forEach(linkBtn => {
-        linkBtn.addEventListener('click', (ev) => {
+      box.querySelectorAll('.urgent-reused-ledger-card .ribbon-fund-btn').forEach(fundBtn => {
+        fundBtn.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          const t = (linkBtn.dataset.openLookup || '').trim();
-          if (!t) return;
-          const match = stocks.find(([sym]) => sym.toUpperCase() === t.toUpperCase());
-          runSingleStockLookup(t, match ? match[1] : t, true);
-          if (lookupResult) lookupResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          fetchAndShowInlineFundamentals(fundBtn.dataset.fundTicker, fundBtn.dataset.fundTarget, fundBtn);
+        });
+      });
+
+      box.querySelectorAll('.urgent-reused-ledger-card .ribbon-ai-btn').forEach(aiBtn => {
+        aiBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const ticker = aiBtn.dataset.ticker;
+          const company = aiBtn.dataset.company;
+          const tier = aiBtn.dataset.tier || 'Watch';
+          const stockData = (newsData && newsData.results) ? newsData.results.find(r => r.ticker === ticker) : null;
+          const articles = stockData ? stockData.articles : [];
+          fetchAndShowAIBriefing(ticker, company, articles, `ai-panel-entry-${ticker}`, aiBtn, tier);
         });
       });
     };
@@ -2866,11 +2880,12 @@ function getNewsUrgentAction(stock, savedScoresMap) {
     }
   }
 
-  // Primary priority: News catalyst sentiment (with price shock fallback if negative news exists)
   const hasSharpDrop = chg != null && chg <= -5.0;
+
+  // 1. News-first Urgent Sell / Trim: negative news leads, with price/DMA/GARP/PEG context
   if (negHits > 0 && (negHits >= posHits || hasSharpDrop)) {
-    const secondaryFactors = [
-      `News: ${negHits} negative headline(s) — "${negHeadlines[0]}"`,
+    const factors = [
+      `News (Primary): ${negHits} negative headline(s) — "${negHeadlines[0]}"`,
       chg != null ? `Price move: ${chg > 0 ? '+' : ''}${chg}%` : null,
       `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
       garp != null ? `GARP: ${garp}` : null,
@@ -2884,24 +2899,25 @@ function getNewsUrgentAction(stock, savedScoresMap) {
       action: 'sell',
       ticker: stock.ticker,
       company: stock.company || cleanT,
+      stockObj: stock,
       ltp: p,
       chg,
       garp,
       peg,
       dmaInfo,
       newsHeadline: negHeadlines[0] || '',
-      factors: secondaryFactors,
+      factors,
       label: `🚨 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}${dmaTag}`,
       reason: `${negHeadlines[0] || `Negative news with ${chg}% move`} · ${dmaNote}`
     };
   }
 
+  // 2. News-first Urgent Buy: positive news leads; secondary check blocks sub-200D stocks
   if (posHits > negHits && (chg == null || chg > -3.0)) {
-    // Secondary checks (DMA / GARP) applied after primary news trigger
     if (isBelow200D) {
       return null;
     }
-    const secondaryFactors = [
+    const factors = [
       `News (Primary): ${posHits} positive headline(s) — "${posHeadlines[0]}"`,
       chg != null ? `Price move: ${chg > 0 ? '+' : ''}${chg}%` : null,
       `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
@@ -2914,21 +2930,22 @@ function getNewsUrgentAction(stock, savedScoresMap) {
       action: 'buy',
       ticker: stock.ticker,
       company: stock.company || cleanT,
+      stockObj: stock,
       ltp: p,
       chg,
       garp,
       peg,
       dmaInfo,
       newsHeadline: posHeadlines[0] || '',
-      factors: secondaryFactors,
+      factors,
       label: `🟢 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}${uptrendTag}`,
       reason: `${posHeadlines[0] || 'Positive news catalyst'} · ${dmaNote}`
     };
   }
 
-  // Secondary fallback for Urgent Trim/Exit when no news catalyst triggers, based on sharp drop + weak GARP / broken DMA
+  // 3. Secondary fallback for Urgent Trim/Exit when no news catalyst triggers
   if (hasSharpDrop && (garp == null || garp < 65 || isBelow200D)) {
-    const secondaryFactors = [
+    const factors = [
       `Secondary Trigger: Sharp price drop (${chg}%)`,
       `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
       garp != null ? `GARP: ${garp}` : 'GARP: —',
@@ -2938,15 +2955,16 @@ function getNewsUrgentAction(stock, savedScoresMap) {
       action: 'sell',
       ticker: stock.ticker,
       company: stock.company || cleanT,
+      stockObj: stock,
       ltp: p,
       chg,
       garp,
       peg,
       dmaInfo,
       newsHeadline: (articles[0] && articles[0].title) || '',
-      factors: secondaryFactors,
+      factors,
       label: `🚨 ${stock.ticker} (${chg}%)${isBelow200D ? ' [<200D]' : ''}`,
-      reason: `${secondaryFactors.join(' · ')}`
+      reason: `${factors.join(' · ')}`
     };
   }
 
