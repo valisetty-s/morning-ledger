@@ -6317,9 +6317,11 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
     }
 
     const parseMfMetrics = (h) => {
-      const q = Number(h.quantity ?? h.units ?? 0) || 0;
+      const q = Number(h.quantity ?? h.units ?? h.pledged_quantity ?? 0) || 0;
       const avg = Number(h.average_price ?? h.avg_price ?? h.avgNav ?? 0) || 0;
-      const ltp = Number(h.last_price ?? h.nav ?? h.ltp ?? avg) || 0;
+      const rawLtp = h.last_price ?? h.nav ?? h.ltp;
+      const hasLtp = rawLtp != null && Number(rawLtp) > 0;
+      const ltp = hasLtp ? Number(rawLtp) : avg;
       const inv = h.invested != null && Number(h.invested) > 0
         ? Number(h.invested)
         : (h.invested_amount != null && Number(h.invested_amount) > 0
@@ -6330,24 +6332,28 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         : (h.market_value != null && Number(h.market_value) > 0
             ? Number(h.market_value)
             : (q * ltp));
-      const pnl = h.pnl != null && !Number.isNaN(Number(h.pnl))
-        ? Number(h.pnl)
-        : (cur - inv);
+      const hasExplicitPnl = h.pnl != null && !Number.isNaN(Number(h.pnl)) && (Number(h.pnl) !== 0 || hasLtp);
+      const pnl = hasExplicitPnl ? Number(h.pnl) : (hasLtp && avg > 0 ? (cur - inv) : 0);
       const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
-      return { q, avg, ltp, inv, cur, pnl, pnlPct };
+      return { q, avg, ltp, inv, cur, pnl, pnlPct, hasLtp };
     };
 
     let totalMfVal = 0;
     let totalMfInv = 0;
+    let totalMfPnl = 0;
     mfList.forEach(h => {
       const m = parseMfMetrics(h);
       totalMfVal += m.cur;
       totalMfInv += m.inv;
+      totalMfPnl += m.pnl;
     });
 
     const mfCardsHtml = mfList.map((h, i) => {
-      const { q, avg, ltp, inv, cur, pnl, pnlPct } = parseMfMetrics(h);
+      const { q, avg, ltp, inv, cur, pnl, pnlPct, hasLtp } = parseMfMetrics(h);
       const isPos = pnl >= 0;
+      const schemeTitle = h.fund || h.tradingsymbol || 'Unnamed Scheme';
+      const isinCode = h.tradingsymbol || '';
+      const constBoxId = `mf-const-box-${i}`;
 
       return `
         <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:13px 15px; box-shadow:var(--shadow-sm); min-width:0;">
@@ -6355,11 +6361,11 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
             <div style="min-width:0; flex:1;">
               <span style="font-size:10px; font-weight:800; color:var(--teal); text-transform:uppercase;">Scheme #${i + 1}${h.folio ? ` · Folio ${escapeHtml(h.folio)}` : ''}</span>
               <strong style="display:block; font-size:13px; color:var(--ink); line-height:1.35; margin-top:2px; word-break:break-word;">
-                ${escapeHtml(h.fund || h.tradingsymbol || 'Unnamed Scheme')}
+                ${escapeHtml(schemeTitle)}
               </strong>
             </div>
             <span style="font-family:'SF Mono',monospace; font-size:10.5px; padding:2px 7px; border-radius:6px; background:var(--surface-soft); color:var(--ink-soft); white-space:nowrap; flex-shrink:0;">
-              ${escapeHtml(h.tradingsymbol || '')}
+              ${escapeHtml(isinCode)}
             </span>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:10px; border-top:1px dashed var(--border); padding-top:8px;">
@@ -6369,16 +6375,21 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
             </div>
             <div style="text-align:right;">
               <div style="font-size:10px; color:var(--ink-muted); text-transform:uppercase; font-weight:700;">Returns (P&amp;L)</div>
-              <div style="font-family:'SF Mono',monospace; font-size:12.5px; font-weight:800; color:${isPos ? 'var(--emerald)' : 'var(--rose)'};">
-                ${isPos ? '+' : ''}₹${Math.round(pnl).toLocaleString('en-IN')} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)
+              <div style="font-family:'SF Mono',monospace; font-size:12.5px; font-weight:800; color:${!hasLtp && pnl === 0 ? 'var(--ink-muted)' : (isPos ? 'var(--emerald)' : 'var(--rose)')};">
+                ${!hasLtp && pnl === 0 ? 'NAV Pending' : `${isPos ? '+' : ''}₹${Math.round(pnl).toLocaleString('en-IN')} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)`}
               </div>
             </div>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-soft); font-family:'SF Mono',monospace; margin-top:6px;">
             <span>Units: <strong>${q.toFixed(2)}</strong></span>
             <span>Avg NAV: <strong>₹${avg.toFixed(2)}</strong></span>
-            <span>NAV: <strong>₹${ltp.toFixed(2)}</strong></span>
+            <span>NAV: <strong>${hasLtp ? `₹${ltp.toFixed(2)}` : '0.00'}</strong></span>
           </div>
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dotted var(--border); display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:10.5px; color:var(--ink-muted);">Invested: <strong>₹${Math.round(inv).toLocaleString('en-IN')}</strong></span>
+            <button type="button" class="mf-fetch-constituents-btn" data-mf-fund="${escapeHtml(schemeTitle)}" data-mf-isin="${escapeHtml(isinCode)}" data-mf-target="${escapeHtml(constBoxId)}" style="background:var(--surface-soft); border:1px solid var(--border-strong); color:var(--teal); font-size:11px; font-weight:700; padding:4px 9px; border-radius:7px; cursor:pointer;">📊 Stocks &amp; %</button>
+          </div>
+          <div id="${escapeHtml(constBoxId)}" style="margin-top:8px;"></div>
         </div>
       `;
     }).join('');
@@ -6408,8 +6419,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
           </div>
           <div class="sb-kpi-box">
             <div class="sb-kpi-lbl">Overall Unrealized P&amp;L</div>
-            <div class="sb-kpi-val" style="color:${(totalMfVal - totalMfInv) >= 0 ? 'var(--emerald)' : 'var(--rose)'};">
-              ${(totalMfVal - totalMfInv) >= 0 ? '+' : ''}₹${Math.round(totalMfVal - totalMfInv).toLocaleString('en-IN')}
+            <div class="sb-kpi-val" style="color:${totalMfPnl >= 0 ? 'var(--emerald)' : 'var(--rose)'};">
+              ${totalMfPnl >= 0 ? '+' : ''}₹${Math.round(totalMfPnl).toLocaleString('en-IN')}
             </div>
           </div>
         </div>
@@ -6490,6 +6501,45 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
           </table>
         </div>
       `;
+    }
+
+    if (holdingsBody) {
+      holdingsBody.querySelectorAll('.mf-fetch-constituents-btn').forEach(cBtn => {
+        cBtn.addEventListener('click', async () => {
+          const fName = cBtn.dataset.mfFund || '';
+          const fIsin = cBtn.dataset.mfIsin || '';
+          const tId = cBtn.dataset.mfTarget || '';
+          const outBox = document.getElementById(tId);
+          if (!outBox) return;
+          cBtn.disabled = true;
+          const origTxt = cBtn.textContent;
+          cBtn.textContent = '⏳ Fetching…';
+          outBox.innerHTML = `<div class="quiet" style="font-size:11px;">Checking scheme stock constituents…</div>`;
+          try {
+            const cResp = await fetch(`${backendUrl}/api/mf/constituents?fund=${encodeURIComponent(fName)}&isin=${encodeURIComponent(fIsin)}`);
+            const cData = await cResp.json().catch(() => ({}));
+            const hArr = Array.isArray(cData.holdings) ? cData.holdings : [];
+            if (hArr.length > 0) {
+              outBox.innerHTML = `
+                <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:11px;">
+                  <div style="font-weight:800; color:var(--ink); margin-bottom:4px;">Invested Stocks &amp; Allocation (%)</div>
+                  <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                    ${hArr.map(st => `<span class="ribbon-fund-pill"><strong>${escapeHtml(st.ticker)}</strong>: ${Number(st.weight_pct).toFixed(2)}%</span>`).join('')}
+                  </div>
+                  ${cData.source_note ? `<div class="quiet" style="margin-top:5px; font-size:10px;">${escapeHtml(cData.source_note)}</div>` : ''}
+                </div>
+              `;
+            } else {
+              outBox.innerHTML = `<div class="quiet" style="font-size:11px;">${escapeHtml(cData.note || 'No disclosed stock constituent weights found for this scheme yet.')}</div>`;
+            }
+          } catch (eErr) {
+            outBox.innerHTML = `<div class="quiet" style="font-size:11px; color:var(--rose);">Could not load scheme holdings: ${escapeHtml(String(eErr))}</div>`;
+          } finally {
+            cBtn.disabled = false;
+            cBtn.textContent = origTxt;
+          }
+        });
+      });
     }
 
   } catch (err) {
