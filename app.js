@@ -6316,24 +6316,37 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
       }
     }
 
+    const parseMfMetrics = (h) => {
+      const q = Number(h.quantity ?? h.units ?? 0) || 0;
+      const avg = Number(h.average_price ?? h.avg_price ?? h.avgNav ?? 0) || 0;
+      const ltp = Number(h.last_price ?? h.nav ?? h.ltp ?? avg) || 0;
+      const inv = h.invested != null && Number(h.invested) > 0
+        ? Number(h.invested)
+        : (h.invested_amount != null && Number(h.invested_amount) > 0
+            ? Number(h.invested_amount)
+            : (q * avg));
+      const cur = h.current_value != null && Number(h.current_value) > 0
+        ? Number(h.current_value)
+        : (h.market_value != null && Number(h.market_value) > 0
+            ? Number(h.market_value)
+            : (q * ltp));
+      const pnl = h.pnl != null && !Number.isNaN(Number(h.pnl))
+        ? Number(h.pnl)
+        : (cur - inv);
+      const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+      return { q, avg, ltp, inv, cur, pnl, pnlPct };
+    };
+
     let totalMfVal = 0;
     let totalMfInv = 0;
     mfList.forEach(h => {
-      const q = Number(h.quantity) || 0;
-      const nav = Number(h.last_price || h.average_price) || 0;
-      const avgNav = Number(h.average_price) || 0;
-      totalMfVal += (q * nav);
-      totalMfInv += (q * avgNav);
+      const m = parseMfMetrics(h);
+      totalMfVal += m.cur;
+      totalMfInv += m.inv;
     });
 
     const mfCardsHtml = mfList.map((h, i) => {
-      const q = Number(h.quantity) || 0;
-      const ltp = Number(h.last_price) || 0;
-      const avg = Number(h.average_price) || 0;
-      const cur = q * ltp;
-      const inv = q * avg;
-      const pnl = h.pnl != null ? Number(h.pnl) : (cur - inv);
-      const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+      const { q, avg, ltp, inv, cur, pnl, pnlPct } = parseMfMetrics(h);
       const isPos = pnl >= 0;
 
       return `
