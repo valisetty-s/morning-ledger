@@ -4233,7 +4233,9 @@ function renderContent() {
         const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
         const hasMissingField = Array.isArray(scObj && scObj.missingFields) && scObj.missingFields.includes('Fundamentals');
         const metaMissing = Boolean(scObj && scObj.missing_fundamentals === true);
-        return !fund || metaMissing || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField;
+        const explicitlyHasFund = scObj && scObj.missing_fundamentals === false && scObj.score != null;
+        if (explicitlyHasFund) return false;
+        return metaMissing || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField || (!fund && (!scObj || scObj.score == null));
       }
       return true;
     });
@@ -5140,6 +5142,11 @@ async function runBulkGarpAudit() {
   updateGarpAuditStatus();
 
   if (backendUrl) {
+    const auditTs = (() => {
+      const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${istDate.getUTCFullYear()}-${pad(istDate.getUTCMonth() + 1)}-${pad(istDate.getUTCDate())}T${pad(istDate.getUTCHours())}:${pad(istDate.getUTCMinutes())}:${pad(istDate.getUTCSeconds())}+05:30`;
+    })();
     const batchRows = [];
     for (const [sym] of stocks) {
       const cT = getCleanTicker(sym).toUpperCase();
@@ -5147,8 +5154,9 @@ async function runBulkGarpAudit() {
       if (!sObj) continue;
       batchRows.push({
         ticker: cT,
-        garp_score: sObj.score != null ? Number(sObj.score) : null,
-        missing_fundamentals: Boolean(sObj.missing_fundamentals || sObj.status === 'MISSING_FUNDAMENTALS')
+        garp_score: sObj.score != null && !Number.isNaN(Number(sObj.score)) ? Number(sObj.score) : null,
+        missing_fundamentals: Boolean(sObj.missing_fundamentals || sObj.status === 'MISSING_FUNDAMENTALS'),
+        last_garp_audit_time: auditTs
       });
     }
     if (batchRows.length > 0) {
