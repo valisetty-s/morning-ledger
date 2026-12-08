@@ -6,6 +6,7 @@ const DEFAULT_STOCKS = [
   ["DATAPATTNS","Data Patterns","Top30",0,0],["RAINBOW","Rainbow Children's Medicare","Top30",0,0],
   ["KFINTECH","KFin Technologies","Top30",0,0],["THYROCARE","Thyrocare Technologies","Top30",0,0],
   ["BEL","Bharat Electronics","Top30",0,0],["VINATIORGA","Vinati Organics","Top30",0,0],
+  ["CENTUM","Centum Electronics","Watch",0,0],
   ["SRF","SRF Ltd","Top30",0,0],["PARAS","Paras Defence","Top30",0,0],
   ["YATHARTH","Yatharth Hospital","Top30",0,0],["AFFLE","Affle India","Top30",0,0],
   ["SONACOMS","Sona BLW Precision","Top30",0,0],["UNIMECH","Unimech Aerospace","Top30",0,0],
@@ -72,6 +73,8 @@ const DEFAULT_STOCKS = [
   ["TEMPSENS","Tempsens Instruments","Top51-75",0,0],["TIPSMUSIC","Tips Music Ltd","Top31-50",0,0],
   ["TRIVENIPT","Triveni Power Transmission","Top51-75",0,0],["VENUSPIPES","Venus Pipes & Tubes","Top31-50",0,0],
   ["VIKRAMTH","Vikram Thermo (India)","Top51-75",0,0],["WELCORP","Welspun Corp","Top51-75",0,0]
+,
+  ["BALAMINES","BALAMINES","Watch",0,0],["BBOX","BBOX","Watch",0,0],["BEML","BEML","Watch",0,0],["BHARATFORG","BHARATFORG","Watch",0,0],["COALINDIA","COALINDIA","Watch",0,0],["DEEPAKNTR","DEEPAKNTR","Watch",0,0],["DIACABS","DIACABS","Watch",0,0],["GOLDIAM","GOLDIAM","Watch",0,0],["GVT&D","GE Vernova T&D India","Watch",0,0],["ICIL","ICIL","Watch",0,0],["INDHOTEL","INDHOTEL","Watch",0,0],["INOXGREEN","INOXGREEN","Watch",0,0],["JPL","JPL","Watch",0,0],["KALYANKJIL","KALYANKJIL","Watch",0,0],["KMEW","KMEW","Watch",0,0],["KSHINTL","KSHINTL","Watch",0,0],["MANINDS","MANINDS","Watch",0,0],["MANORAMA","MANORAMA","Watch",0,0],["MEESHO","Meesho Ltd","Watch",0,0],["MIDWESTLTD","MIDWESTLTD","Watch",0,0],["NYKAA","NYKAA","Watch",0,0],["PDSL","PDS Ltd","Watch",0,0],["PREMIERENE","PREMIERENE","Watch",0,0],["PRICOLLTD","PRICOLLTD","Watch",0,0],["RATNAVEER","RATNAVEER","Watch",0,0],["SCHAEFFLER","SCHAEFFLER","Watch",0,0],["SHADOWFAX","Shadowfax Technologies","Watch",0,0],["SHAILY","SHAILY","Watch",0,0],["SHILPAMED","SHILPAMED","Watch",0,0],["SSWL","SSWL","Watch",0,0],["TENNIND","TENNIND","Watch",0,0],["TIMETECHNO","TIMETECHNO","Watch",0,0],["TONBO","TONBO","Watch",0,0],["URBANCO","Urban Company","Watch",0,0],["WELSPUNLIV","WELSPUNLIV","Watch",0,0],["AARTIPHARM","Aarti Pharmalabs","Watch",0,0],["HAL","Hindustan Aeronautics","Watch",0,0],["IDEAFORGE","ideaForge Technology","Watch",0,0],["MINDACORP","Minda Corporation","Watch",0,0],["IXIGO","Le Travenues Technology (ixigo)","Watch",0,0],["SYMBIOTEC","Symbiotec Pharmalab","Watch",0,0],["RKFORGE","Ramkrishna Forgings","Watch",0,0],["PVRINOX","PVR INOX Ltd","Watch",0,0],["FREDUN","Fredun Pharmaceuticals","Watch",0,0]
 ];
 const CORE_COMPOUNDERS_SET = new Set([
   'APLAPOLLO', 'BSE', 'CAMS', 'COFORGE', 'INDHOTEL', 'KALYANKJIL',
@@ -274,6 +277,24 @@ const SECTOR_MAP = {
   "YATHARTH": "Hospitals & Diagnostic Services",
   "ZENTEC": "Defense & Naval Shipbuilding",
   "ZYDUSLIFE": "Pharma APIs, CDMO & Formulations"
+,
+  "ETERNAL": "Home Services & Consumer Tech",
+  "GVT&D": "Power Grid, Transformers & Clean Energy",
+  "MEESHO": "Home Services & Consumer Tech",
+  "PDSL": "Textiles & Technical Apparel",
+  "SAREGAMA": "Other",
+  "SHADOWFAX": "Aviation & Logistics",
+  "AARTIPHARM": "Pharma APIs, CDMO & Formulations",
+  "HAL": "Defense & Naval Shipbuilding",
+  "COFORGE": "AI Hardware, Cloud Compute & Data Centers",
+  "IDEAFORGE": "Defense & Naval Shipbuilding",
+  "MINDACORP": "Auto Components & EV",
+  "IXIGO": "Aviation & Logistics",
+  "SYMBIOTEC": "Pharma APIs, CDMO & Formulations",
+  "RKFORGE": "Auto Components & EV",
+  "PVRINOX": "Hospitality & Resorts",
+  "HONASA": "Beauty, Eyewear & Fashion Retail",
+  "FREDUN": "Pharma APIs, CDMO & Formulations"
 };
 
 const HIGH_TAILWIND_SECTORS = new Set([
@@ -998,21 +1019,22 @@ function renderPortfolioAnalytics() {
             </div>
           </div>
           <div class="urgent-radar-stack">
-            <div class="urgent-box urgent-sell">
+            <div class="urgent-box urgent-sell" id="urgent-box-sell" style="cursor:pointer;" title="Click to view detailed factors, GARP, PEG & DMA scores for Urgent Sell/Trim stocks">
               <div class="urgent-box-head">
-                <span>🚨 Urgent Action - Sell/Trim</span>
+                <span>🚨 Urgent Action - Sell/Trim (Tap for Analysis)</span>
                 <span>${urgentSellItems.length}</span>
               </div>
               <div class="urgent-pill-list">${sellChipsHtml}</div>
             </div>
-            <div class="urgent-box urgent-buy">
+            <div class="urgent-box urgent-buy" id="urgent-box-buy" style="cursor:pointer;" title="Click to view detailed factors, GARP, PEG & DMA scores for Urgent Buy stocks">
               <div class="urgent-box-head">
-                <span>🟢 Urgent Action - Buy</span>
+                <span>🟢 Urgent Action - Buy (Tap for Analysis)</span>
                 <span>${urgentBuyItems.length}</span>
               </div>
               <div class="urgent-pill-list">${buyChipsHtml}</div>
             </div>
           </div>
+          <div id="urgent-section-analysis-box"></div>
         </div>
       </div>
     `;
@@ -1146,8 +1168,87 @@ function renderPortfolioAnalytics() {
       });
     });
 
+    const renderUrgentAnalysisDetail = (mode) => {
+      const box = document.getElementById('urgent-section-analysis-box');
+      if (!box) return;
+      if (!mode) {
+        box.innerHTML = '';
+        return;
+      }
+      const list = mode === 'sell' ? urgentSellItems : urgentBuyItems;
+      const heading = mode === 'sell'
+        ? `🚨 Urgent Sell / Trim — Factor & DMA Breakdown (${list.length})`
+        : `🟢 Urgent Buy — Factor & DMA Breakdown (${list.length})`;
+
+      const rowsHtml = list.length
+        ? list.map(it => {
+            const garpTxt = it.garp != null ? `${it.garp}/100` : '—';
+            const pegTxt = it.peg != null ? `${it.peg.toFixed(2)}` : '—';
+            const dmaSum = it.dmaInfo ? it.dmaInfo.summaryText : '—';
+            const d20 = it.dmaInfo ? it.dmaInfo.d20Status : '—';
+            const d50 = it.dmaInfo ? it.dmaInfo.d50Status : '—';
+            const d200 = it.dmaInfo ? it.dmaInfo.d200Status : '—';
+            const factorsHtml = (it.factors || []).map(f => `<li style="margin-bottom:2px;">${escapeHtml(f)}</li>`).join('');
+            return `
+              <div style="padding:11px 13px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface-soft); margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                  <div>
+                    <button type="button" class="urgent-analyze-stock-link" data-open-lookup="${escapeHtml(it.ticker)}" style="background:none; border:none; padding:0; font-family:'SF Mono',monospace; font-weight:800; font-size:13px; color:var(--teal); text-decoration:underline; cursor:pointer;">${escapeHtml(it.ticker)}</button>
+                    <span style="font-size:12px; color:var(--ink-soft); margin-left:6px;">${escapeHtml(it.company || it.ticker)}</span>
+                  </div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; font-family:'SF Mono',monospace; font-size:11px;">
+                    <span class="ribbon-fund-pill">GARP: <strong>${escapeHtml(garpTxt)}</strong></span>
+                    <span class="ribbon-fund-pill">PEG: <strong>${escapeHtml(pegTxt)}</strong></span>
+                    <span class="ribbon-fund-pill">DMAs: <strong>${escapeHtml(dmaSum)}</strong></span>
+                  </div>
+                </div>
+                <div style="font-size:11px; font-family:'SF Mono',monospace; color:var(--ink-soft); margin-bottom:6px;">
+                  20D: <strong>${escapeHtml(d20)}</strong> · 50D: <strong>${escapeHtml(d50)}</strong> · 200D: <strong>${escapeHtml(d200)}</strong>
+                </div>
+                <ul style="margin-left:16px; font-size:11.5px; color:var(--ink); line-height:1.4;">
+                  ${factorsHtml}
+                </ul>
+              </div>
+            `;
+          }).join('')
+        : `<div class="quiet">No stocks currently match this urgent category.</div>`;
+
+      box.innerHTML = `
+        <div style="margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:12.5px; color:var(--ink);">${escapeHtml(heading)}</strong>
+            <button type="button" id="urgent-analysis-close-btn" style="background:none; border:none; color:var(--ink-soft); font-size:11px; font-weight:700; cursor:pointer;">✕ Close</button>
+          </div>
+          ${rowsHtml}
+        </div>
+      `;
+
+      const closeBtn = document.getElementById('urgent-analysis-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        box.innerHTML = '';
+      });
+
+      box.querySelectorAll('[data-open-lookup]').forEach(linkBtn => {
+        linkBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const t = (linkBtn.dataset.openLookup || '').trim();
+          if (!t) return;
+          const match = stocks.find(([sym]) => sym.toUpperCase() === t.toUpperCase());
+          runSingleStockLookup(t, match ? match[1] : t, true);
+          if (lookupResult) lookupResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    };
+
+    const uSellBox = document.getElementById('urgent-box-sell');
+    const uBuyBox = document.getElementById('urgent-box-buy');
+    if (uSellBox) uSellBox.addEventListener('click', () => renderUrgentAnalysisDetail('sell'));
+    if (uBuyBox) uBuyBox.addEventListener('click', () => renderUrgentAnalysisDetail('buy'));
+
     radarEl.querySelectorAll('[data-urgent-ticker]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const t = (btn.dataset.urgentTicker || '').trim();
         if (!t) return;
         const match = stocks.find(([sym]) => sym.toUpperCase() === t.toUpperCase());
@@ -2657,14 +2758,100 @@ function classifyStockOverallSentiment(articles) {
   return classifySentiment(latest.title) === 'negative' ? 'negative' : 'positive';
 }
 
+function getDmaScoreDetails(q) {
+  if (!q || q.last_price == null) {
+    return {
+      score: null,
+      maxScore: 3,
+      summaryText: 'DMA —',
+      detailText: 'DMA data unavailable',
+      d20Status: '—',
+      d50Status: '—',
+      d200Status: '—',
+      isBelow200D: false,
+      isAbove20And50D: false
+    };
+  }
+  const p = Number(q.last_price);
+  const d20 = q.dma_20 != null ? Number(q.dma_20) : null;
+  const d50 = q.dma_50 != null ? Number(q.dma_50) : null;
+  const d200 = q.dma_200 != null ? Number(q.dma_200) : null;
+
+  let pts = 0;
+  let count = 0;
+  const mkFlag = (val) => {
+    if (val == null || Number.isNaN(val)) return '—';
+    count++;
+    if (p >= val) {
+      pts++;
+      return `▲ (₹${Math.round(val)})`;
+    }
+    return `▼ (₹${Math.round(val)})`;
+  };
+
+  const d20Status = mkFlag(d20);
+  const d50Status = mkFlag(d50);
+  const d200Status = mkFlag(d200);
+
+  const above20 = d20 != null && p >= d20;
+  const above50 = d50 != null && p >= d50;
+  const below200 = d200 != null && p < d200;
+
+  let detailText = 'Mixed DMA structure';
+  if (below200 && above20 && above50) {
+    detailText = 'Below 200D, above 20D & 50D — counter-trend bounce under overhead 200D resistance';
+  } else if (below200) {
+    detailText = 'Below 200D — primary downtrend/weakness; avoid full-conviction buy on dip';
+  } else if (!below200 && d200 != null && above20 && above50) {
+    detailText = 'Above 20D, 50D & 200D — uptrend intact';
+  } else if (!below200 && d200 != null && !above50) {
+    detailText = 'Below 50D but above 200D — pullback within broader 200D support';
+  }
+
+  return {
+    score: count > 0 ? pts : null,
+    maxScore: count > 0 ? count : 3,
+    summaryText: count > 0 ? `${pts}/${count}` : '—',
+    detailText,
+    d20Status,
+    d50Status,
+    d200Status,
+    isBelow200D: below200,
+    isAbove20And50D: (d20 == null || above20) && (d50 == null || above50)
+  };
+}
+
+function getDmaContextNote(q) {
+  return getDmaScoreDetails(q).detailText;
+}
+
 function getNewsUrgentAction(stock, savedScoresMap) {
   const articles = (stock && stock.articles) || [];
   const q = stock && stock.quote ? stock.quote : null;
   const chg = q && q.change_pct != null ? Number(q.change_pct) : null;
+  const p = q && q.last_price != null ? Number(q.last_price) : null;
+  const d200 = q && q.dma_200 != null ? Number(q.dma_200) : null;
+
+  const dmaInfo = getDmaScoreDetails(q);
+  const isBelow200D = dmaInfo.isBelow200D;
+  const isAbove20And50D = dmaInfo.isAbove20And50D;
+  const dmaNote = dmaInfo.detailText;
+
+  const cleanT = getCleanTicker(stock.ticker).toUpperCase();
+  const scores = savedScoresMap || JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+  const scoreEntry = scores[stock.ticker] || scores[cleanT] || null;
+  const garp = scoreEntry && scoreEntry.score != null && !Number.isNaN(Number(scoreEntry.score))
+    ? Number(scoreEntry.score)
+    : null;
+
+  const cachedFund = getCachedFundamentals(cleanT);
+  const rawPeg = cachedFund ? (cachedFund.pegRatio != null ? cachedFund.pegRatio : cachedFund.peg_ratio) : null;
+  const peg = rawPeg != null && !Number.isNaN(Number(rawPeg)) ? Number(rawPeg) : null;
 
   let negHits = 0;
   let posHits = 0;
-  let reasons = [];
+  let negHeadlines = [];
+  let posHeadlines = [];
 
   for (const a of articles.slice(0, 3)) {
     const title = (a && a.title) || '';
@@ -2672,42 +2859,94 @@ function getNewsUrgentAction(stock, savedScoresMap) {
     const s = classifySentiment(title);
     if (s === 'negative') {
       negHits++;
-      reasons.push(title);
+      negHeadlines.push(title);
     } else if (s === 'positive') {
       posHits++;
-      reasons.push(title);
+      posHeadlines.push(title);
     }
   }
 
-  // Sharp negative price shock (>= 5% drop) with headline context also flags Urgent Sell/Trim review
+  // Primary priority: News catalyst sentiment (with price shock fallback if negative news exists)
   const hasSharpDrop = chg != null && chg <= -5.0;
   if (negHits > 0 && (negHits >= posHits || hasSharpDrop)) {
+    const secondaryFactors = [
+      `News: ${negHits} negative headline(s) — "${negHeadlines[0]}"`,
+      chg != null ? `Price move: ${chg > 0 ? '+' : ''}${chg}%` : null,
+      `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
+      garp != null ? `GARP: ${garp}` : null,
+      peg != null ? `PEG: ${peg.toFixed(2)}` : null
+    ].filter(Boolean);
+
+    const dmaTag = isBelow200D
+      ? (isAbove20And50D ? ' [Relief bounce <200D — trim]' : ' [<200D]')
+      : '';
     return {
       action: 'sell',
       ticker: stock.ticker,
-      label: `🚨 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}`,
-      reason: reasons[0] || `Negative news with ${chg}% move`
-    };
-  }
-  if (hasSharpDrop && articles.length > 0) {
-    return {
-      action: 'sell',
-      ticker: stock.ticker,
-      label: `🚨 ${stock.ticker} (${chg}%)`,
-      reason: articles[0].title || `Sharp drop of ${chg}%`
+      company: stock.company || cleanT,
+      ltp: p,
+      chg,
+      garp,
+      peg,
+      dmaInfo,
+      newsHeadline: negHeadlines[0] || '',
+      factors: secondaryFactors,
+      label: `🚨 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}${dmaTag}`,
+      reason: `${negHeadlines[0] || `Negative news with ${chg}% move`} · ${dmaNote}`
     };
   }
 
-  const scores = savedScoresMap || JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
-  const garp = scores[stock.ticker] ? scores[stock.ticker].score : null;
-  const isStrongFundamental = garp == null || garp >= 70;
+  if (posHits > negHits && (chg == null || chg > -3.0)) {
+    // Secondary checks (DMA / GARP) applied after primary news trigger
+    if (isBelow200D) {
+      return null;
+    }
+    const secondaryFactors = [
+      `News (Primary): ${posHits} positive headline(s) — "${posHeadlines[0]}"`,
+      chg != null ? `Price move: ${chg > 0 ? '+' : ''}${chg}%` : null,
+      `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
+      garp != null ? `GARP: ${garp}` : null,
+      peg != null ? `PEG: ${peg.toFixed(2)}` : null
+    ].filter(Boolean);
 
-  if (posHits > negHits && isStrongFundamental && (chg == null || chg > -3.0)) {
+    const uptrendTag = (p != null && d200 != null && isAbove20And50D) ? ' [>20D/50D/200D]' : '';
     return {
       action: 'buy',
       ticker: stock.ticker,
-      label: `🟢 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}`,
-      reason: reasons[0] || 'Positive news catalyst'
+      company: stock.company || cleanT,
+      ltp: p,
+      chg,
+      garp,
+      peg,
+      dmaInfo,
+      newsHeadline: posHeadlines[0] || '',
+      factors: secondaryFactors,
+      label: `🟢 ${stock.ticker}${chg != null ? ` (${chg > 0 ? '+' : ''}${chg}%)` : ''}${uptrendTag}`,
+      reason: `${posHeadlines[0] || 'Positive news catalyst'} · ${dmaNote}`
+    };
+  }
+
+  // Secondary fallback for Urgent Trim/Exit when no news catalyst triggers, based on sharp drop + weak GARP / broken DMA
+  if (hasSharpDrop && (garp == null || garp < 65 || isBelow200D)) {
+    const secondaryFactors = [
+      `Secondary Trigger: Sharp price drop (${chg}%)`,
+      `DMA (${dmaInfo.summaryText}): ${dmaNote}`,
+      garp != null ? `GARP: ${garp}` : 'GARP: —',
+      peg != null ? `PEG: ${peg.toFixed(2)}` : 'PEG: —'
+    ];
+    return {
+      action: 'sell',
+      ticker: stock.ticker,
+      company: stock.company || cleanT,
+      ltp: p,
+      chg,
+      garp,
+      peg,
+      dmaInfo,
+      newsHeadline: (articles[0] && articles[0].title) || '',
+      factors: secondaryFactors,
+      label: `🚨 ${stock.ticker} (${chg}%)${isBelow200D ? ' [<200D]' : ''}`,
+      reason: `${secondaryFactors.join(' · ')}`
     };
   }
 
