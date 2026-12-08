@@ -859,6 +859,25 @@ function init() {
   if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
   if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
   if (mfSyncBtn) mfSyncBtn.addEventListener('click', () => loadAndRenderMutualFundsView(true));
+  const mfKiteLoginBtn = document.getElementById('mf-kite-login-btn');
+  if (mfKiteLoginBtn) {
+    mfKiteLoginBtn.addEventListener('click', () => {
+      const apiKey = Store.getKiteApiKey() || 'av7jcofmfblpij52';
+      const backendUrl = getBackendUrl();
+      if (!backendUrl) {
+        openSettings();
+        showKiteStatus('Set Backend URL first in Settings before logging in to Kite for Mutual Funds.', 'error');
+        return;
+      }
+      sessionStorage.removeItem('ml_kite_callback_handled');
+      localStorage.setItem('ml_kite_pending_key', apiKey);
+      localStorage.setItem('ml_kite_pending_profile', getActiveProfile());
+      localStorage.setItem('ml_kite_pending_broker', 'kite');
+      localStorage.setItem('ml_kite_pending_scope', 'mf');
+      const loginUrl = `https://kite.zerodha.com/connect/login?api_key=${encodeURIComponent(apiKey)}&v=3`;
+      window.open(loginUrl, '_self');
+    });
+  }
   document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(btn => {
     btn.addEventListener('click', () => {
       currentSbStyleFilter = btn.dataset.sbStyle || 'all';
@@ -2588,10 +2607,11 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
   try {
     const pendingProfile = localStorage.getItem('ml_kite_pending_profile') || getActiveProfile();
     const pendingBroker = localStorage.getItem('ml_kite_pending_broker') || getActiveBroker();
+    const pendingScope = localStorage.getItem('ml_kite_pending_scope') || 'equity';
     resp = await fetch(`${backendUrl}/api/kite/exchange`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request_token: requestToken, profile: pendingProfile, broker: pendingBroker }),
+      body: JSON.stringify({ request_token: requestToken, profile: pendingProfile, broker: pendingBroker, scope: pendingScope }),
     });
     data = await resp.json();
   } catch (e) {
@@ -2601,6 +2621,25 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
 
   if (!resp.ok || data.status !== 'success') {
     showKiteStatus(`Backend reported an error:\n${data.error || JSON.stringify(data)}`, 'error');
+    return;
+  }
+
+  const isMfOnlyLogin = localStorage.getItem('ml_kite_pending_scope') === 'mf';
+  localStorage.removeItem('ml_kite_pending_scope');
+
+  if (isMfOnlyLogin) {
+    const mfArr = Array.isArray(data.mf_holdings) ? data.mf_holdings : [];
+    cachedMfHoldingsData = mfArr;
+    if (typeof setSavedUserMfHoldings === 'function') {
+      setSavedUserMfHoldings(mfArr);
+    }
+    const uName = (data.user && data.user.user_name) || 'your account';
+    showKiteStatus(`✓ Separate Mutual Funds Kite login complete for ${uName} (${mfArr.length} schemes)`, 'success');
+    setTimeout(() => {
+      closeSettings();
+      switchParentSection('mf');
+      loadAndRenderMutualFundsView(true);
+    }, 500);
     return;
   }
 
@@ -6277,7 +6316,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
 
   try {
     if (!cachedMfHoldingsData || forceReload) {
-      const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}`);
+      const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}&dedicated=1`);
       const data = await resp.json().catch(() => ({}));
       if (resp.ok && data.status === 'success' && Array.isArray(data.data)) {
         cachedMfHoldingsData = data.data;
