@@ -3234,6 +3234,9 @@ function applyFetchedQuotes(quotes) {
   updateStatusBar();
   renderContent();
   renderPortfolioAnalytics();
+  if (window.SupabaseSyncEngine && typeof window.SupabaseSyncEngine.syncSnapshots === 'function') {
+    window.SupabaseSyncEngine.syncSnapshots(Store.getStocks(), null, false).catch(() => {});
+  }
 
   // Flash updated price pills if a price ticked up or down
   if (Object.keys(tickChanges).length > 0) {
@@ -6261,6 +6264,137 @@ function renderSupabaseLabView(selectedTicker) {
 }
 
 
+
+if (!window.SupabaseSyncEngine) {
+  window.SupabaseSyncEngine = {
+    _getTodayIstDate: function() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Kolkata',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date());
+      } catch (e) {
+        const istOffsetMs = 5.5 * 60 * 60 * 1000;
+        return new Date(Date.now() + istOffsetMs).toISOString().slice(0, 10);
+      }
+    },
+    _buildSnapshotRecords: function(stocksList, savedScoresMap) {
+      const snapDate = this._getTodayIstDate();
+      const scores = savedScoresMap || JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+      const resultsArr = (newsData && Array.isArray(newsData.results)) ? newsData.results : [];
+      const resByClean = new Map();
+      resultsArr.forEach(r => {
+        const c = getCleanTicker(r.ticker || '').toUpperCase();
+        if (c && !resByClean.has(c)) resByClean.set(c, r);
+      });
+
+      const records = [];
+      const quarterlyRecords = [];
+      const seenTickers = new Set();
+
+      (stocksList || []).forEach(([rawSym, rawComp, rawTier, rawQty = 0, rawAvg = 0]) => {
+        const cleanT = getCleanTicker(rawSym || '').toUpperCase();
+        if (!cleanT || seenTickers.has(cleanT)) return;
+        seenTickers.add(cleanT);
+
+        const rEntry = resByClean.get(cleanT) || {};
+        const q = rEntry.quote || null;
+        const ltp = q && q.last_price != null ? Number(q.last_price) : (Number(rawAvg) || null);
+        const chgPct = q && q.change_pct != null ? Number(q.change_pct) : null;
+        const d20 = q && q.dma_20 != null ? Number(q.dma_20) : null;
+        const d50 = q && q.dma_50 != null ? Number(q.dma_50) : null;
+        const d200 = q && q.dma_200 != null ? Number(q.dma_200) : null;
+        const dist200 = (ltp != null && d200 != null && d200 > 0)
+          ? Number((((ltp - d200) / d200) * 100).toFixed(2))
+          : null;
+        const trendStr = q ? classifyTrend(q) : 'unknown';
+
+        const scObj = scores[rawSym] || scores[cleanT] || null;
+        const garpVal = scObj && scObj.score != null && !Number.isNaN(Number(scObj.score))
+          ? Number(scObj.score)
+          : null;
+
+        const fund = getCachedFundamentals(cleanT) || {};
+        if (Array.isArray(fund.quarterly_records) && fund.quarterly_records.length > 0) {
+          fund.quarterly_records.forEach(qr => {
+            if (qr && qr.quarter_period) {
+              quarterlyRecords.push({ ...qr, ticker: cleanT });
+            }
+          });
+        }
+
+        records.push({
+          ticker: cleanT,
+          company: rawComp || rEntry.company || cleanT,
+          tier: rawTier || rEntry.tier || 'Watch',
+          snapshot_date: snapDate,
+          ltp: ltp,
+          change_pct: chgPct,
+          dma_20: d20,
+          dma_50: d50,
+          dma_200: d200,
+          dist_200d_pct: dist200,
+          trend: trendStr,
+          garp_score: garpVal,
+          cfo_to_ebitda: fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null,
+          fixed_asset_ratio: fund.fixed_asset_ratio != null ? Number(fund.fixed_asset_ratio) : null,
+          debt_to_equity: fund.debt_to_equity != null ? Number(fund.debt_to_equity) : null
+        });
+      });
+
+      return { snapDate, records, quarterlyRecords };
+    },
+    syncSnapshots: async function(stocksList, savedScoresMap, forceToday = false) {
+      const backendUrl = getBackendUrl();
+      if (!backendUrl) return { status: 'skipped', count: 0 };
+      const { snapDate, records, quarterlyRecords } = this._buildSnapshotRecords(
+        stocksList || Store.getStocks(),
+        savedScoresMap
+      );
+      if (!records.length) return { status: 'skipped', count: 0 };
+
+      const dailyFlagKey = scopedKey('ml_daily_snap_synced') + '_' + snapDate;
+      if (!forceToday && localStorage.getItem(dailyFlagKey) === 'true') {
+        return { status: 'already_synced_today', count: records.length };
+      }
+
+      try {
+        const resp = await fetch(`${backendUrl}/api/supabase/snapshot`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            records: records,
+            quarterly_records: quarterlyRecords.slice(0, 400)
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.status === 'success') {
+          localStorage.setItem(dailyFlagKey, 'true');
+          return { status: 'success', count: data.daily_count || records.length };
+        }
+        return { status: 'error', error: data.error || `HTTP ${resp.status}` };
+      } catch (e) {
+        return { status: 'error', error: String(e) };
+      }
+    },
+    syncAuditResults: async function(stocksList, savedScoresMap) {
+      return this.syncSnapshots(stocksList, savedScoresMap, false);
+    },
+    syncSingleStock: async function(ticker, score) {
+      const cleanT = getCleanTicker(ticker || '').toUpperCase();
+      if (!cleanT) return { status: 'skipped', count: 0 };
+      const allStocks = Store.getStocks();
+      const targetRow = allStocks.filter(([s]) => getCleanTicker(s).toUpperCase() === cleanT);
+      return this.syncSnapshots(targetRow.length ? targetRow : [[cleanT, cleanT, 'Watch', 0, 0]], null, true);
+    },
+    pushExistingToSupabase: async function() {
+      return this.syncSnapshots(Store.getStocks(), null, true);
+    }
+  };
+}
+
 checkKiteOAuthCallback();
 init();
 
@@ -6379,8 +6513,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         : (h.market_value != null && Number(h.market_value) > 0
             ? Number(h.market_value)
             : (q * ltp));
-      const hasExplicitPnl = h.pnl != null && !Number.isNaN(Number(h.pnl)) && (Number(h.pnl) !== 0 || hasLtp);
-      const pnl = hasExplicitPnl ? Number(h.pnl) : (hasLtp && avg > 0 ? (cur - inv) : 0);
+      const hasNonZeroPnl = h.pnl != null && !Number.isNaN(Number(h.pnl)) && Number(h.pnl) !== 0;
+      const pnl = hasNonZeroPnl ? Number(h.pnl) : ((hasLtp && avg > 0 && q > 0) ? (cur - inv) : 0);
       const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
       return { q, avg, ltp, inv, cur, pnl, pnlPct, hasLtp };
     };
