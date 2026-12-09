@@ -6474,6 +6474,10 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
           ${mfCardsHtml.length ? mfCardsHtml : `<div class="quiet">No mutual fund schemes loaded from Kite yet. Log in via Kite in Settings and click "↻ Sync Kite MF Holdings".</div>`}
         </div>
+        <details style="margin-top:14px; background:var(--surface-soft); border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+          <summary style="font-size:11.5px; font-weight:800; color:var(--ink-soft); cursor:pointer;">🛠 API Debug Output (/api/kite/mf-holdings)</summary>
+          <pre style="margin-top:8px; font-size:10.5px; white-space:pre-wrap; word-break:break-word; color:var(--ink); max-height:240px; overflow:auto;">${escapeHtml(JSON.stringify({ count: mfList.length, sample: mfList[0] || null }, null, 2))}</pre>
+        </details>
       `;
     }
 
@@ -6577,7 +6581,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
                 </div>
               `;
             } else {
-              outBox.innerHTML = `<div class="quiet" style="font-size:11px;">${escapeHtml(cData.note || 'No disclosed stock constituent weights found for this scheme yet.')}</div>`;
+              outBox.innerHTML = `<div class="quiet" style="font-size:11px;">${escapeHtml(cData.note || cData.error || 'No disclosed stock constituent weights found for this scheme yet.')}</div><pre style="margin-top:4px; font-size:10px; white-space:pre-wrap; color:var(--ink-muted);">${escapeHtml(JSON.stringify(cData, null, 2))}</pre>`;
             }
           } catch (eErr) {
             outBox.innerHTML = `<div class="quiet" style="font-size:11px; color:var(--rose);">Could not load scheme holdings: ${escapeHtml(String(eErr))}</div>`;
