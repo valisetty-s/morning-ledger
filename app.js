@@ -6131,18 +6131,88 @@ function renderSupabaseLabView(selectedTicker) {
     return;
   }
 
-  // Portfolio-wide Supabase Overview when no single ticker is selected (filtered by Core vs Cyclical tab)
+  // Build per-ticker history maps from Supabase snapshots & quarterly fundamentals
+  const snapsHistoryByTicker = new Map();
+  snapshots.forEach(row => {
+    const t = String(row.ticker || '').toUpperCase();
+    if (!t) return;
+    if (!snapsHistoryByTicker.has(t)) snapsHistoryByTicker.set(t, []);
+    snapsHistoryByTicker.get(t).push(row);
+  });
+  snapsHistoryByTicker.forEach(arr => arr.sort((a, b) => String(a.snapshot_date).localeCompare(String(b.snapshot_date))));
+
+  const quartersByTicker = new Map();
+  quarters.forEach(q => {
+    const t = String(q.ticker || '').toUpperCase();
+    if (!t) return;
+    if (!quartersByTicker.has(t)) quartersByTicker.set(t, []);
+    quartersByTicker.get(t).push(q);
+  });
+  quartersByTicker.forEach(arr => arr.sort((a, b) => String(a.quarter_period).localeCompare(String(b.quarter_period))));
+
+  // Portfolio-wide Supabase Overview when no single ticker is selected
   const rawAllSnaps = Array.from(latestSnapByTicker.values()).map(s => {
     const f = fundMap.get(s.ticker) || null;
     const isCore = isStockCoreCompounder(s.ticker, f, s.garp_score);
-    return { ...s, isCore };
+    const hist = snapsHistoryByTicker.get(s.ticker) || [s];
+    const firstSnap = hist[0] || s;
+    const prevSnap = hist.length >= 2 ? hist[hist.length - 2] : firstSnap;
+
+    // 1. GARP & 200-DMA Drift
+    const garpNow = s.garp_score != null ? Number(s.garp_score) : null;
+    const garpPrev = prevSnap.garp_score != null ? Number(prevSnap.garp_score) : null;
+    const garpDelta = (garpNow != null && garpPrev != null) ? (garpNow - garpPrev) : 0;
+    const d200Now = s.dist_200d_pct != null ? Number(s.dist_200d_pct) : null;
+    const d200Prev = prevSnap.dist_200d_pct != null ? Number(prevSnap.dist_200d_pct) : null;
+    const crossedBelow200 = (d200Prev != null && d200Prev >= 0 && d200Now != null && d200Now < 0);
+
+    // 2. Quarterly Growth & Sequential Acceleration/Deceleration
+    const qArr = quartersByTicker.get(s.ticker) || [];
+    const latestQ = qArr.length >= 1 ? qArr[qArr.length - 1] : null;
+    const prevQ = qArr.length >= 2 ? qArr[qArr.length - 2] : null;
+
+    const latestPatYoy = latestQ && latestQ.pat_growth_yoy != null ? Number(latestQ.pat_growth_yoy)
+      : (f && f.earnings_growth != null ? Number(f.earnings_growth) * 100 : null);
+    const latestRevYoy = latestQ && latestQ.revenue_growth_yoy != null ? Number(latestQ.revenue_growth_yoy)
+      : (f && f.revenue_growth != null ? Number(f.revenue_growth) * 100 : null);
+    const latestOpm = latestQ && latestQ.opm_pct != null ? Number(latestQ.opm_pct)
+      : (f && f.operating_margin != null ? Number(f.operating_margin) * 100 : null);
+
+    const prevPatYoy = prevQ && prevQ.pat_growth_yoy != null ? Number(prevQ.pat_growth_yoy) : null;
+    const prevOpm = prevQ && prevQ.opm_pct != null ? Number(prevQ.opm_pct) : null;
+
+    const patAccel = (latestPatYoy != null && prevPatYoy != null) ? (latestPatYoy - prevPatYoy) : null;
+    const opmDelta = (latestOpm != null && prevOpm != null) ? (latestOpm - prevOpm) : null;
+
+    const isLowGrowth = (latestPatYoy != null && latestPatYoy < 12) && (latestRevYoy == null || latestRevYoy < 12);
+    const isWeakQualityOrTrend = (garpNow != null && garpNow < 70) || (d200Now != null && d200Now < 0) || (s.cfo_to_ebitda != null && Number(s.cfo_to_ebitda) < 0.5);
+    const isLaggard = !isCore && isLowGrowth && isWeakQualityOrTrend;
+    const isAccelerating = (patAccel != null && patAccel >= 5) && (opmDelta == null || opmDelta >= 0) && (latestPatYoy != null && latestPatYoy >= 12);
+
+    return {
+      ...s,
+      isCore,
+      garpDelta,
+      crossedBelow200,
+      latestPatYoy,
+      latestRevYoy,
+      latestOpm,
+      patAccel,
+      opmDelta,
+      isLaggard,
+      isAccelerating
+    };
   });
   const coreCount = rawAllSnaps.filter(s => s.isCore).length;
   const cyclicalCount = rawAllSnaps.length - coreCount;
+  const laggardCount = rawAllSnaps.filter(s => s.isLaggard).length;
+  const accelCount = rawAllSnaps.filter(s => s.isAccelerating).length;
 
   const allSnaps = rawAllSnaps.filter(s => {
     if (currentSbStyleFilter === 'core') return s.isCore;
     if (currentSbStyleFilter === 'cyclical') return !s.isCore;
+    if (currentSbStyleFilter === 'laggards') return s.isLaggard;
+    if (currentSbStyleFilter === 'accelerating') return s.isAccelerating;
     return true;
   });
   const allowedTickers = new Set(allSnaps.map(s => s.ticker));
@@ -6191,16 +6261,32 @@ function renderSupabaseLabView(selectedTicker) {
   const styleLeaderboardRowsHtml = allSnaps.length
     ? allSnaps
         .sort((a, b) => (Number(b.garp_score || 0) - Number(a.garp_score || 0)) || String(a.ticker).localeCompare(String(b.ticker)))
-        .map(s => `
+        .map(s => {
+          const driftTag = s.crossedBelow200
+            ? `<span style="color:var(--rose); font-weight:800;" title="Slipped below 200-DMA since prior snapshot">⚠️ &lt;200D Flip</span>`
+            : (s.garpDelta !== 0
+                ? `<span style="color:${s.garpDelta > 0 ? 'var(--emerald)' : 'var(--rose)'}; font-weight:700;">${s.garpDelta > 0 ? '▲+' : '▼'}${s.garpDelta} GARP</span>`
+                : `<span style="color:var(--ink-muted);">Steady</span>`);
+          const patTxt = s.latestPatYoy != null
+            ? `<span style="color:${s.latestPatYoy >= 12 ? 'var(--emerald)' : 'var(--rose)'}; font-weight:700;">${s.latestPatYoy > 0 ? '+' : ''}${s.latestPatYoy.toFixed(1)}%</span>`
+            : '—';
+          const accelTxt = s.patAccel != null
+            ? `<span style="color:${s.patAccel >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${s.patAccel > 0 ? '+' : ''}${s.patAccel.toFixed(1)}pp</span>`
+            : '—';
+          return `
           <tr>
             <td><strong>${escapeHtml(s.ticker)}</strong></td>
             <td>${getStockStyleBadgeHtml(s.isCore)}</td>
             <td>${s.ltp != null ? `₹${Number(s.ltp).toFixed(2)}` : '—'}</td>
             <td>${s.garp_score != null ? `${s.garp_score}` : '—'}</td>
+            <td>${patTxt}</td>
+            <td>${accelTxt}</td>
             <td>${s.dist_200d_pct != null ? `${Number(s.dist_200d_pct) > 0 ? '+' : ''}${Number(s.dist_200d_pct).toFixed(1)}%` : '—'}</td>
+            <td>${driftTag}</td>
           </tr>
-        `).join('')
-    : `<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
+        `;
+        }).join('')
+    : `<tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
 
   bodyEl.innerHTML = `
     <div class="sb-kpi-grid">
@@ -6213,8 +6299,8 @@ function renderSupabaseLabView(selectedTicker) {
         <div class="sb-kpi-val">${cyclicalCount}</div>
       </div>
       <div class="sb-kpi-box gold-accent">
-        <div class="sb-kpi-lbl">Shown / Quarterly Rows</div>
-        <div class="sb-kpi-val">${allSnaps.length} / ${filteredQuarters.length}</div>
+        <div class="sb-kpi-lbl">&lt;12% Laggards / Accel</div>
+        <div class="sb-kpi-val">${laggardCount} / ${accelCount}</div>
       </div>
       <div class="sb-kpi-box">
         <div class="sb-kpi-lbl">Above 200-DMA</div>
@@ -6251,10 +6337,13 @@ function renderSupabaseLabView(selectedTicker) {
         <thead>
           <tr>
             <th>Stock</th>
-            <th>Style Classification</th>
-            <th>Latest LTP</th>
+            <th>Style</th>
+            <th>LTP</th>
             <th>GARP</th>
-            <th>Vs 200-DMA</th>
+            <th>PAT YoY</th>
+            <th>QoQ Accel</th>
+            <th>Vs 200D</th>
+            <th>Drift / Signal</th>
           </tr>
         </thead>
         <tbody>${styleLeaderboardRowsHtml}</tbody>
