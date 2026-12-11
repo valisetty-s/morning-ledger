@@ -6300,13 +6300,13 @@ function renderSupabaseLabView(selectedTicker) {
           return `
           <tr>
             <td><strong>${escapeHtml(s.ticker)}</strong></td>
-            <td>${getStockStyleBadgeHtml(s.isCore)}</td>
+            <td>${driftTag}</td>
+            <td>${s.dist_200d_pct != null ? `${Number(s.dist_200d_pct) > 0 ? '+' : ''}${Number(s.dist_200d_pct).toFixed(1)}%` : '—'}</td>
             <td>${s.ltp != null ? `₹${Number(s.ltp).toFixed(2)}` : '—'}</td>
             <td>${s.garp_score != null ? `${s.garp_score}` : '—'}</td>
             <td>${patTxt}</td>
             <td>${accelTxt}</td>
-            <td>${s.dist_200d_pct != null ? `${Number(s.dist_200d_pct) > 0 ? '+' : ''}${Number(s.dist_200d_pct).toFixed(1)}%` : '—'}</td>
-            <td>${driftTag}</td>
+            <td>${getStockStyleBadgeHtml(s.isCore)}</td>
           </tr>
         `;
         }).join('')
@@ -6370,13 +6370,13 @@ function renderSupabaseLabView(selectedTicker) {
         <thead>
           <tr>
             <th>Stock</th>
-            <th>Style</th>
+            <th>Drift / Signal</th>
+            <th>Vs 200D</th>
             <th>LTP</th>
             <th>GARP</th>
-            <th>PAT YoY</th>
+            <th>PAT</th>
             <th>QoQ Accel</th>
-            <th>Vs 200D</th>
-            <th>Drift / Signal</th>
+            <th>Style</th>
           </tr>
         </thead>
         <tbody>${styleLeaderboardRowsHtml}</tbody>
