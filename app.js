@@ -6165,6 +6165,7 @@ function renderSupabaseLabView(selectedTicker) {
     const d200Now = s.dist_200d_pct != null ? Number(s.dist_200d_pct) : null;
     const d200Prev = prevSnap.dist_200d_pct != null ? Number(prevSnap.dist_200d_pct) : null;
     const crossedBelow200 = (d200Prev != null && d200Prev >= 0 && d200Now != null && d200Now < 0);
+    const crossedAbove200 = (d200Prev != null && d200Prev < 0 && d200Now != null && d200Now >= 0);
 
     // 2. Quarterly Growth & Sequential Acceleration/Deceleration
     const qArr = quartersByTicker.get(s.ticker) || [];
@@ -6194,6 +6195,7 @@ function renderSupabaseLabView(selectedTicker) {
       isCore,
       garpDelta,
       crossedBelow200,
+      crossedAbove200,
       latestPatYoy,
       latestRevYoy,
       latestOpm,
@@ -6262,11 +6264,33 @@ function renderSupabaseLabView(selectedTicker) {
     ? allSnaps
         .sort((a, b) => (Number(b.garp_score || 0) - Number(a.garp_score || 0)) || String(a.ticker).localeCompare(String(b.ticker)))
         .map(s => {
-          const driftTag = s.crossedBelow200
-            ? `<span style="color:var(--rose); font-weight:800;" title="Slipped below 200-DMA since prior snapshot">⚠️ &lt;200D Flip</span>`
-            : (s.garpDelta !== 0
-                ? `<span style="color:${s.garpDelta > 0 ? 'var(--emerald)' : 'var(--rose)'}; font-weight:700;">${s.garpDelta > 0 ? '▲+' : '▼'}${s.garpDelta} GARP</span>`
-                : `<span style="color:var(--ink-muted);">Steady</span>`);
+          let driftTag = '';
+          if (s.crossedBelow200) {
+            driftTag = `<div style="line-height:1.3;">
+              <span style="color:var(--rose); font-weight:800; display:block;" title="Slipped below 200-DMA since prior snapshot — pause aggressive buying until price reclaims 200D">⚠️ &lt;200D Flip</span>
+              <span style="font-size:10.5px; color:var(--amber); font-weight:600; display:block;">Pause fresh buy · wait for base/reclaim</span>
+            </div>`;
+          } else if (s.crossedAbove200) {
+            driftTag = `<div style="line-height:1.3;">
+              <span style="color:var(--emerald); font-weight:800; display:block;" title="Reclaimed 200-DMA since prior snapshot — trend strength returning">🟢 &gt;200D Reclaim</span>
+              <span style="font-size:10.5px; color:var(--teal); font-weight:600; display:block;">Trend restored · eligible to accumulate</span>
+            </div>`;
+          } else if (s.garpDelta > 0) {
+            driftTag = `<div style="line-height:1.3;">
+              <span style="color:var(--emerald); font-weight:800; display:block;" title="GARP score improved since prior snapshot">▲+${s.garpDelta} GARP</span>
+              <span style="font-size:10.5px; color:var(--teal); font-weight:600; display:block;">Fundamentals improving · add on dips</span>
+            </div>`;
+          } else if (s.garpDelta < 0) {
+            driftTag = `<div style="line-height:1.3;">
+              <span style="color:var(--rose); font-weight:800; display:block;" title="GARP score dropped since prior snapshot">▼${s.garpDelta} GARP</span>
+              <span style="font-size:10.5px; color:var(--amber); font-weight:600; display:block;">Quality slipping · hold off / review</span>
+            </div>`;
+          } else {
+            driftTag = `<div style="line-height:1.3;">
+              <span style="color:var(--ink-muted); font-weight:700; display:block;">Steady</span>
+              <span style="font-size:10.5px; color:var(--ink-muted); font-weight:500; display:block;">No drift · follow base GARP/DMA plan</span>
+            </div>`;
+          }
           const patTxt = s.latestPatYoy != null
             ? `<span style="color:${s.latestPatYoy >= 12 ? 'var(--emerald)' : 'var(--rose)'}; font-weight:700;">${s.latestPatYoy > 0 ? '+' : ''}${s.latestPatYoy.toFixed(1)}%</span>`
             : '—';
@@ -6330,6 +6354,15 @@ function renderSupabaseLabView(selectedTicker) {
         <div class="sb-chart-title"><span>200-DMA Trend Breadth</span><span class="sb-chart-sub">Stocks Count</span></div>
         ${renderBarRows(dist200Bars, Math.max(1, above200Count, below200Count), 'sb-bar-fill-lilac', '')}
       </div>
+    </div>
+
+    <div style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border); font-size:11.5px; color:var(--ink-soft); line-height:1.5;">
+      <strong style="color:var(--ink);">📌 Drift / Signal Action Guide:</strong>
+      <span style="color:var(--rose); font-weight:700;">⚠️ &lt;200D Flip</span> (pause fresh buy, wait for base/reclaim) ·
+      <span style="color:var(--emerald); font-weight:700;">🟢 &gt;200D Reclaim</span> (trend restored, eligible to accumulate) ·
+      <span style="color:var(--emerald); font-weight:700;">▲+ GARP</span> (fundamentals improving, add on dips) ·
+      <span style="color:var(--rose); font-weight:700;">▼ GARP</span> (quality slipping, hold off/review) ·
+      <span style="font-weight:700;">Steady</span> (no drift, follow base GARP/DMA plan).
     </div>
 
     <div class="sb-table-wrap">
