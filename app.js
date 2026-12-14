@@ -4154,6 +4154,54 @@ function classifyTrend(quote) {
   return 'neutral';
 }
 
+function getTurnaroundInflectionStatus(ticker, fundamentals, quote, savedScoresMap) {
+  const cleanT = getCleanTicker(ticker).toUpperCase();
+  const f = fundamentals || getCachedFundamentals(cleanT);
+  if (!f) return { isInflection: false, reason: '' };
+
+  const roceVal = f.roce != null ? Number(f.roce) * 100 : (f.return_on_equity != null ? Number(f.return_on_equity) * 100 : null);
+  const pat2Q = f.earnings_growth != null ? Number(f.earnings_growth) * 100 : (f.earningsGrowth != null ? Number(f.earningsGrowth) * 100 : null);
+  const rev2Q = f.revenue_growth != null ? Number(f.revenue_growth) * 100 : (f.revenueGrowth != null ? Number(f.revenueGrowth) * 100 : null);
+  const pe = f.trailing_pe != null ? Number(f.trailing_pe) : null;
+
+  // Check sequential QoQ acceleration from Supabase cache if loaded
+  let qoqAccel = null;
+  if (typeof sbAnalyticsCache !== 'undefined' && sbAnalyticsCache && Array.isArray(sbAnalyticsCache.quarters)) {
+    const qList = sbAnalyticsCache.quarters
+      .filter(q => String(q.ticker || '').toUpperCase() === cleanT && q.pat_growth_yoy != null)
+      .sort((a, b) => String(a.quarter_period).localeCompare(String(b.quarter_period)));
+    if (qList.length >= 2) {
+      qoqAccel = Number(qList[qList.length - 1].pat_growth_yoy) - Number(qList[qList.length - 2].pat_growth_yoy);
+    }
+  }
+
+  // Turnaround / Inflection criteria:
+  // Trailing ROCE is still catching up (9% to 19.9%) OR trailing P/E looks temporarily high (>50x) on trough earnings,
+  // while recent 2Q PAT YoY >= 30% (or 2Q Rev YoY >= 25% + PAT >= 20%, or QoQ PAT acceleration >= +15pp)
+  const isCatchingUpRoceOrPe = (roceVal != null && roceVal >= 9 && roceVal < 20) || (pe != null && pe > 50 && (roceVal == null || roceVal >= 10));
+  const hasStrongEarningsInflection =
+    (pat2Q != null && pat2Q >= 30) ||
+    (rev2Q != null && rev2Q >= 25 && pat2Q != null && pat2Q >= 20) ||
+    (qoqAccel != null && qoqAccel >= 15 && (pat2Q == null || pat2Q >= 15));
+
+  const p = quote && quote.last_price != null ? Number(quote.last_price) : null;
+  const d50 = quote && quote.dma_50 != null ? Number(quote.dma_50) : null;
+  const d200 = quote && quote.dma_200 != null ? Number(quote.dma_200) : null;
+  const trendProtected = p == null || ((d50 != null && p >= d50) || (d200 != null && p >= d200));
+
+  if (isCatchingUpRoceOrPe && hasStrongEarningsInflection && trendProtected) {
+    const parts = [];
+    if (pat2Q != null) parts.push(`PAT(2Q) ${pat2Q > 0 ? '+' : ''}${pat2Q.toFixed(0)}%`);
+    if (qoqAccel != null && qoqAccel >= 15) parts.push(`Accel +${qoqAccel.toFixed(0)}pp`);
+    if (roceVal != null) parts.push(`ROCE ${roceVal.toFixed(1)}%`);
+    return {
+      isInflection: true,
+      reason: parts.join(' · ') || 'Earnings inflection protected by 50D/200D'
+    };
+  }
+  return { isInflection: false, reason: '' };
+}
+
 function getActionSignal(stock, savedScoresMap) {
   const q = stock.quote;
   if (!q || q.last_price == null) return null;
@@ -4194,6 +4242,19 @@ function getActionSignal(stock, savedScoresMap) {
   // 3. Valuation Compression
   if (garp >= 70 && peg != null && peg > 2.5 && trend === 'below-200') {
     return { type: 'compression', label: '🧊 Compression (Pause)', color: 'var(--indigo)', bg: 'var(--indigo-bg)', border: 'var(--indigo-border)' };
+  }
+
+  // 3b. Turnaround / Wave-Riding Inflection Shield (protects surging earnings from premature Trim/Exit)
+  const inflection = getTurnaroundInflectionStatus(stock.ticker, f, q, scores);
+  if (inflection.isInflection && (garp < 70 || trend === 'below-200' || (peg != null && peg > 2.5))) {
+    return {
+      type: 'inflection',
+      label: '🌊 Inflection (Trail 50D)',
+      color: 'var(--teal-dark)',
+      bg: 'var(--teal-soft)',
+      border: 'var(--emerald-border)',
+      title: `Turnaround / Wave Rider: ${inflection.reason}`
+    };
   }
 
   // 4. Deteriorating / Broken Trend (Actionable Trim/Exits)
@@ -4830,10 +4891,17 @@ function computeAutoGarpForStock(ticker, fundamentals) {
       else g6 = 0;
 
       const maxG = Math.max(earnGrowth != null ? earnGrowth : 0, revGrowth != null ? revGrowth : 0);
-      // Only apply a modest cushion when P/E is in 50-70 range with strong growth; keep >70 at 0
-      if (pe >= 50 && pe < 70 && maxG >= 0.50 && g6 < 6) g6 = 6;
+      // Turnaround / Wave-Riding P/E Cushion: when trailing P/E is distorted by trough earnings (pe >= 50)
+      // but recent 2Q earnings/sales surge >= 35%, grant a 6-pt inflection cushion so turnarounds stay in Hold
+      if (pe >= 50 && maxG >= 0.35 && g6 < 6) g6 = 6;
     }
     inputs['garp-g6'] = String(g6);
+
+    // Turnaround ROCE Inflection Lift: if ROCE is catching up (11%-17.9%) while 2Q PAT surges >= 40%, lift Gate 1 by +3 pts (up to 12)
+    if (returnPct >= 11 && returnPct < 18 && earnGrowth != null && earnGrowth >= 0.40) {
+      const liftedG1 = Math.min(12, (parseInt(inputs['garp-g1'], 10) || 0) + 3);
+      inputs['garp-g1'] = String(liftedG1);
+    }
 
     // 7. Gate 7: PEG & Growth Valuation (Max 5 pts)
     let g7 = 3;
@@ -5564,17 +5632,23 @@ let currentSbFyFilter = 'last2';
 
 function isStockCoreCompounder(ticker, fund = null, garpScore = null) {
   const cleanT = getCleanTicker(ticker || '').toUpperCase();
-  if (CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(String(ticker || '').toUpperCase())) {
-    return true;
-  }
   const f = fund || getCachedFundamentals(cleanT);
   const cfo = f && f.cfo_to_ebitda != null ? Number(f.cfo_to_ebitda) : null;
   const roce = f && f.roce != null ? Number(f.roce) * 100 : (f && f.return_on_equity != null ? Number(f.return_on_equity) * 100 : null);
+
+  // Compounder Graduation Gate: if fundamentals exist and ROCE < 18% or 3-Yr CFO/EBITDA < 70%,
+  // keep as Cyclical / Turnaround Wave until sustained 18%+ ROCE & 70%+ cash conversion is proven.
+  if (CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(String(ticker || '').toUpperCase())) {
+    if (roce != null && roce < 18) return false;
+    if (cfo != null && cfo < 0.70) return false;
+    return true;
+  }
+
   const capexHeavy = Boolean(f && f.is_capex_heavy);
   const sec = String(SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || '').toLowerCase();
   const isSectorCyclical = sec.includes('commodity') || sec.includes('capital goods') || sec.includes('defense') || sec.includes('clean energy') || sec.includes('auto ancillary');
 
-  if (!isSectorCyclical && !capexHeavy && (cfo == null || cfo >= 0.65) && (roce == null || roce >= 18) && (garpScore == null || garpScore >= 72)) {
+  if (!isSectorCyclical && !capexHeavy && (cfo != null && cfo >= 0.70) && (roce != null && roce >= 18) && (garpScore == null || garpScore >= 75)) {
     return true;
   }
   return false;
