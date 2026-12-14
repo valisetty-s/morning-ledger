@@ -74,7 +74,7 @@ const DEFAULT_STOCKS = [
   ["TRIVENIPT","Triveni Power Transmission","Top51-75",0,0],["VENUSPIPES","Venus Pipes & Tubes","Top31-50",0,0],
   ["VIKRAMTH","Vikram Thermo (India)","Top51-75",0,0],["WELCORP","Welspun Corp","Top51-75",0,0]
 ,
-  ["BALAMINES","BALAMINES","Watch",0,0],["BBOX","BBOX","Watch",0,0],["BEML","BEML","Watch",0,0],["BHARATFORG","BHARATFORG","Watch",0,0],["COALINDIA","COALINDIA","Watch",0,0],["DEEPAKNTR","DEEPAKNTR","Watch",0,0],["DIACABS","DIACABS","Watch",0,0],["GOLDIAM","GOLDIAM","Watch",0,0],["GVT&D","GE Vernova T&D India","Watch",0,0],["ICIL","ICIL","Watch",0,0],["INDHOTEL","INDHOTEL","Watch",0,0],["INOXGREEN","INOXGREEN","Watch",0,0],["JPL","JPL","Watch",0,0],["KALYANKJIL","KALYANKJIL","Watch",0,0],["KMEW","KMEW","Watch",0,0],["KSHINTL","KSHINTL","Watch",0,0],["MANINDS","MANINDS","Watch",0,0],["MANORAMA","MANORAMA","Watch",0,0],["MEESHO","Meesho Ltd","Watch",0,0],["MIDWESTLTD","MIDWESTLTD","Watch",0,0],["NYKAA","NYKAA","Watch",0,0],["PDSL","PDS Ltd","Watch",0,0],["PREMIERENE","PREMIERENE","Watch",0,0],["PRICOLLTD","PRICOLLTD","Watch",0,0],["RATNAVEER","RATNAVEER","Watch",0,0],["SCHAEFFLER","SCHAEFFLER","Watch",0,0],["SHADOWFAX","Shadowfax Technologies","Watch",0,0],["SHAILY","SHAILY","Watch",0,0],["SHILPAMED","SHILPAMED","Watch",0,0],["SSWL","SSWL","Watch",0,0],["TENNIND","TENNIND","Watch",0,0],["TIMETECHNO","TIMETECHNO","Watch",0,0],["TONBO","TONBO","Watch",0,0],["URBANCO","Urban Company","Watch",0,0],["WELSPUNLIV","WELSPUNLIV","Watch",0,0],["AARTIPHARM","Aarti Pharmalabs","Watch",0,0],["HAL","Hindustan Aeronautics","Watch",0,0],["IDEAFORGE","ideaForge Technology","Watch",0,0],["MINDACORP","Minda Corporation","Watch",0,0],["IXIGO","Le Travenues Technology (ixigo)","Watch",0,0],["SYMBIOTEC","Symbiotec Pharmalab","Watch",0,0],["RKFORGE","Ramkrishna Forgings","Watch",0,0],["PVRINOX","PVR INOX Ltd","Watch",0,0],["FREDUN","Fredun Pharmaceuticals","Watch",0,0]
+  ["BALAMINES","BALAMINES","Watch",0,0],["BBOX","BBOX","Watch",0,0],["BEML","BEML","Watch",0,0],["BHARATFORG","BHARATFORG","Watch",0,0],["COALINDIA","COALINDIA","Watch",0,0],["DEEPAKNTR","DEEPAKNTR","Watch",0,0],["DIACABS","DIACABS","Watch",0,0],["GOLDIAM","GOLDIAM","Watch",0,0],["GVT&D","GE Vernova T&D India","Watch",0,0],["ICIL","ICIL","Watch",0,0],["INDHOTEL","INDHOTEL","Watch",0,0],["INOXGREEN","INOXGREEN","Watch",0,0],["JPL","JPL","Watch",0,0],["KALYANKJIL","KALYANKJIL","Watch",0,0],["KMEW","KMEW","Watch",0,0],["KSHINTL","KSHINTL","Watch",0,0],["MANINDS","MANINDS","Watch",0,0],["MANORAMA","MANORAMA","Watch",0,0],["MEESHO","Meesho Ltd","Watch",0,0],["MIDWESTLTD","MIDWESTLTD","Watch",0,0],["NYKAA","NYKAA","Watch",0,0],["PDSL","PDS Ltd","Watch",0,0],["PREMIERENE","PREMIERENE","Watch",0,0],["PRICOLLTD","PRICOLLTD","Watch",0,0],["RATNAVEER","RATNAVEER","Watch",0,0],["SCHAEFFLER","SCHAEFFLER","Watch",0,0],["SHADOWFAX","Shadowfax Technologies","Watch",0,0],["SHAILY","SHAILY","Watch",0,0],["SHILPAMED","SHILPAMED","Watch",0,0],["SSWL","SSWL","Watch",0,0],["TENNIND","TENNIND","Watch",0,0],["TIMETECHNO","TIMETECHNO","Watch",0,0],["TONBO","TONBO","Watch",0,0],["URBANCO","Urban Company","Watch",0,0],["WELSPUNLIV","WELSPUNLIV","Watch",0,0],["AARTIPHARM","Aarti Pharmalabs","Watch",0,0],["HAL","Hindustan Aeronautics","Watch",0,0],["IDEAFORGE","ideaForge Technology","Watch",0,0],["MINDACORP","Minda Corporation","Watch",0,0],["IXIGO","Le Travenues Technology (ixigo)","Watch",0,0],["SYMBIOTEC","Symbiotec Pharmalab","Watch",0,0],["RKFORGE","Ramkrishna Forgings","Watch",0,0],["PVRINOX","PVR INOX Ltd","Watch",0,0],["FREDUN","Fredun Pharmaceuticals","Watch",0,0],["ABDL","Allied Blenders & Distillers","Watch",0,0],["SWIGGY","Swiggy Ltd","Watch",0,0]
 ];
 const CORE_COMPOUNDERS_SET = new Set([
   'APLAPOLLO', 'BSE', 'CAMS', 'COFORGE', 'INDHOTEL', 'KALYANKJIL',
@@ -120,6 +120,8 @@ const SECTOR_COLORS = {
   "Commodity Recycling & Consumables": "#5F7A61",
   "Refining & Petrochemicals": "#475569",
   "Aviation & Logistics": "#64748B",
+  "Agriculture": "#4D7C0F",
+  "Alcohol and Beverages": "#B45309",
   "Other": "#8E735B"
 };
 
@@ -282,7 +284,7 @@ const SECTOR_MAP = {
   "GVT&D": "Power Grid, Transformers & Clean Energy",
   "MEESHO": "Home Services & Consumer Tech",
   "PDSL": "Textiles & Technical Apparel",
-  "SAREGAMA": "Other",
+  "SAREGAMA": "Digital Media & Music IP",
   "SHADOWFAX": "Aviation & Logistics",
   "AARTIPHARM": "Pharma APIs, CDMO & Formulations",
   "HAL": "Defense & Naval Shipbuilding",
@@ -294,7 +296,10 @@ const SECTOR_MAP = {
   "RKFORGE": "Auto Components & EV",
   "PVRINOX": "Hospitality & Resorts",
   "HONASA": "Beauty, Eyewear & Fashion Retail",
-  "FREDUN": "Pharma APIs, CDMO & Formulations"
+  "FREDUN": "Pharma APIs, CDMO & Formulations",
+  "SHARDACROP": "Agriculture",
+  "ABDL": "Alcohol and Beverages",
+  "SWIGGY": "Home Services & Consumer Tech"
 };
 
 const HIGH_TAILWIND_SECTORS = new Set([
