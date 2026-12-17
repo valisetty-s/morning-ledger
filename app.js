@@ -862,24 +862,7 @@ function init() {
   if (tabChartsBtn) tabChartsBtn.addEventListener('click', () => setActiveWorkspaceTab('charts'));
   if (tabSbBtn) tabSbBtn.addEventListener('click', () => setActiveWorkspaceTab('supabase'));
   if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
-  if (sbReloadBtn) {
-    sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
-    if (!document.getElementById('sb-usa-china-btn')) {
-      const ucBtn = document.createElement('button');
-      ucBtn.type = 'button';
-      ucBtn.id = 'sb-usa-china-btn';
-      ucBtn.className = 'sb-style-tab';
-      ucBtn.textContent = '🌐 Relate to USA/China';
-      ucBtn.title = 'Compare your 145+ stocks & SECTOR_MAP against 15–20 year USA/China growth stages';
-      ucBtn.addEventListener('click', () => {
-        isSbUsaChinaMode = !isSbUsaChinaMode;
-        ucBtn.classList.toggle('active', isSbUsaChinaMode);
-        const selEl = document.getElementById('sb-stock-select');
-        renderSupabaseLabView(selEl ? selEl.value : '');
-      });
-      sbReloadBtn.parentNode.insertBefore(ucBtn, sbReloadBtn.nextSibling);
-    }
-  }
+  if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
   if (mfSyncBtn) mfSyncBtn.addEventListener('click', () => loadAndRenderMutualFundsView(true));
   const mfKiteLoginBtn = document.getElementById('mf-kite-login-btn');
   if (mfKiteLoginBtn) {
@@ -900,14 +883,7 @@ function init() {
       window.open(loginUrl, '_self');
     });
   }
-  document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      currentSbStyleFilter = btn.dataset.sbStyle || 'all';
-      document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => b.classList.toggle('active', b === btn));
-      if (sbStockSel) sbStockSel.value = '';
-      renderSupabaseLabView('');
-    });
-  });
+  ensureSupabaseStyleTabs();
 
 
   if ('serviceWorker' in navigator) {
@@ -5971,12 +5947,27 @@ function buildUsaChinaPerspectiveModel(allSnaps, fundMap) {
     if (d200 != null && d200 < -20 && (garp == null || garp < 65)) mbScore -= 6;
     mbScore = Math.max(15, Math.min(99, Math.round(mbScore)));
 
-    // Weakling / consolidation candidate score
-    const isWeakling =
-      (secProf.growthScore <= 66 && (garp == null || garp < 68)) ||
-      (garp != null && garp < 60 && (rocePct == null || rocePct < 14)) ||
-      (d200 != null && d200 < -15 && (garp == null || garp < 70)) ||
-      (cfoRatio != null && cfoRatio < 0.45 && !f.is_capex_heavy);
+    // Check if recent cash conversion or operating profitability is improving QoQ
+    const qListForSym = Array.isArray(sbAnalyticsCache && sbAnalyticsCache.quarters)
+      ? sbAnalyticsCache.quarters
+          .filter(q => String(q.ticker || '').toUpperCase() === t)
+          .sort((a, b) => String(a.quarter_period).localeCompare(String(b.quarter_period)))
+      : [];
+    const lastTwoQ = qListForSym.slice(-2);
+    const isCashOrMarginImprovingQoQ =
+      (lastTwoQ.length === 2 && lastTwoQ[1].opm_pct != null && lastTwoQ[0].opm_pct != null && Number(lastTwoQ[1].opm_pct) > Number(lastTwoQ[0].opm_pct)) ||
+      (pat2Q != null && pat2Q >= 18) ||
+      (rev2Q != null && rev2Q >= 18);
+
+    const hasStrongFundamentals = (garp != null && garp >= 72) || (rocePct != null && rocePct >= 18) || isCore;
+
+    // Weakling / consolidation candidate: only flag when fundamentals/trend are weak AND NOT improving
+    const isWeakling = !hasStrongFundamentals && !isCashOrMarginImprovingQoQ && (
+      (secProf.growthScore <= 64 && (garp == null || garp < 65)) ||
+      (garp != null && garp < 58 && (rocePct == null || rocePct < 14)) ||
+      (d200 != null && d200 < -18 && (garp == null || garp < 68)) ||
+      (cfoRatio != null && cfoRatio < 0.40 && !f.is_capex_heavy && (garp == null || garp < 65))
+    );
 
     universe.push({
       ticker: t,
@@ -6042,15 +6033,15 @@ function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
   const maintainedSectors = sectorSummaries.filter(s => s.maintainSector);
 
   const subtabButtonsHtml = `
-    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+    <div class="sb-style-tabs" style="margin-bottom:14px;">
       <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'sectors' ? 'active' : ''}" data-uc-subtab="sectors">
-        🌏 10–15Y Sector Playbook (${sectorSummaries.length} Sectors · ${maintainedSectors.length} Strong)
+        🌏 10–15Y Sector Playbook (${sectorSummaries.length} · ${maintainedSectors.length} Strong)
       </button>
       <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'multibaggers' ? 'active' : ''}" data-uc-subtab="multibaggers">
         🚀 Multi-Bagger Candidates (${multiBaggers.length})
       </button>
       <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'weaklings' ? 'active' : ''}" data-uc-subtab="weaklings">
-        ✂️ Sector Weaklings &amp; Consolidation (${weaklings.length})
+        ✂️ Sector Weaklings (${weaklings.length})
       </button>
     </div>
   `;
@@ -6158,7 +6149,10 @@ function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
 
   return `
     <div class="sb-insight-box" style="margin-bottom:14px;">
-      <div class="sb-insight-head">🌐 USA &amp; China 15–20 Year Parallel → India 10–15 Year Consolidation (${universe.length} Stocks Tracked)</div>
+      <div class="sb-insight-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span>🌐 USA &amp; China 15–20 Year Parallel → India 10–15 Year Consolidation (${universe.length} Stocks Tracked)</span>
+        <button type="button" id="uc-back-to-all-btn" class="sb-style-tab" style="padding:4px 10px; font-size:11px;">← Back to All Stocks &amp; Fund Styles</button>
+      </div>
       <ul class="sb-insight-list">
         <li><strong>The Macro Parallel:</strong> China (early-2000s to mid-2010s) scaled manufacturing, power grids, electronics/EMS, &amp; chemicals; the US (2005–2020+) compounded capital markets, healthcare, &amp; cloud/compute infrastructure. India sits at a similar inflection with domestic capex, financialization, &amp; supply-chain shifts.</li>
         <li><strong>How to Consolidate 145+ Stocks:</strong> Keep high-conviction multi-bagger candidates in high-tailwind sectors, maintain sectors with multiple strong performers (<strong>${maintainedSectors.length} sectors</strong>), and prune weaklings or swap into sector leaders.</li>
@@ -6431,7 +6425,68 @@ function renderBarRows(items, maxAbsVal, colorClass, unitSuffix = '') {
   }).join('')}</div>`;
 }
 
+function ensureSupabaseStyleTabs() {
+  const sbStockSel = document.getElementById('sb-stock-select');
+  const existingTabs = Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]'));
+  const tabBar = existingTabs.length > 0 ? existingTabs[0].parentNode : null;
+
+  // Insert Relate to USA/China right after Accelerating QoQ (or at the end of the style bar)
+  if (tabBar && !document.getElementById('sb-usa-china-btn')) {
+    const accelTab = tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]');
+    const ucTab = document.createElement('button');
+    ucTab.type = 'button';
+    ucTab.id = 'sb-usa-china-btn';
+    ucTab.className = 'sb-style-tab' + (isSbUsaChinaMode ? ' active' : '');
+    ucTab.setAttribute('data-sb-style', 'usa-china');
+    ucTab.textContent = '🌐 Relate to USA/China';
+    ucTab.title = '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation';
+    if (accelTab) {
+      accelTab.parentNode.insertBefore(ucTab, accelTab.nextSibling);
+    } else {
+      tabBar.appendChild(ucTab);
+    }
+  }
+
+  // Fallback: if no .sb-style-tab bar exists in HTML at all, inject the button next to Reload
+  if (!tabBar && !document.getElementById('sb-usa-china-btn')) {
+    const reloadBtn = document.getElementById('sb-reload-btn');
+    if (reloadBtn && reloadBtn.parentNode) {
+      const ucTab = document.createElement('button');
+      ucTab.type = 'button';
+      ucTab.id = 'sb-usa-china-btn';
+      ucTab.className = 'sb-style-tab' + (isSbUsaChinaMode ? ' active' : '');
+      ucTab.setAttribute('data-sb-style', 'usa-china');
+      ucTab.textContent = '🌐 Relate to USA/China';
+      ucTab.title = '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation';
+      reloadBtn.parentNode.insertBefore(ucTab, reloadBtn.nextSibling);
+    }
+  }
+
+  // Bind click handlers once for every style tab including Core Compounders, Cyclical, etc.
+  Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]')).forEach(btn => {
+    if (btn.dataset.sbBound === '1') return;
+    btn.dataset.sbBound = '1';
+    btn.addEventListener('click', () => {
+      const styleVal = btn.dataset.sbStyle || 'all';
+      if (styleVal === 'usa-china') {
+        isSbUsaChinaMode = true;
+        currentSbStyleFilter = 'usa-china';
+      } else {
+        isSbUsaChinaMode = false;
+        currentSbStyleFilter = styleVal;
+      }
+      document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => {
+        b.classList.toggle('active', (b.dataset.sbStyle || 'all') === currentSbStyleFilter);
+      });
+      const selEl = document.getElementById('sb-stock-select');
+      if (selEl) selEl.value = '';
+      renderSupabaseLabView('');
+    });
+  });
+}
+
 function renderSupabaseLabView(selectedTicker) {
+  ensureSupabaseStyleTabs();
   const bodyEl = document.getElementById('sb-analytics-body');
   if (!bodyEl || !sbAnalyticsCache) return;
 
@@ -6454,6 +6509,9 @@ function renderSupabaseLabView(selectedTicker) {
   });
 
   if (isSbUsaChinaMode) {
+    document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => {
+      b.classList.toggle('active', (b.dataset.sbStyle || 'all') === 'usa-china');
+    });
     bodyEl.innerHTML = renderUsaChinaPerspectivePanel(Array.from(latestSnapByTicker.values()), fundMap);
     bodyEl.querySelectorAll('.sb-style-tab[data-uc-subtab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -6461,6 +6519,17 @@ function renderSupabaseLabView(selectedTicker) {
         renderSupabaseLabView(selectedTicker);
       });
     });
+    const backBtn = document.getElementById('uc-back-to-all-btn');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        isSbUsaChinaMode = false;
+        currentSbStyleFilter = 'all';
+        document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => {
+          b.classList.toggle('active', (b.dataset.sbStyle || 'all') === 'all');
+        });
+        renderSupabaseLabView('');
+      });
+    }
     return;
   }
 
