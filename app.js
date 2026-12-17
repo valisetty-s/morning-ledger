@@ -862,7 +862,24 @@ function init() {
   if (tabChartsBtn) tabChartsBtn.addEventListener('click', () => setActiveWorkspaceTab('charts'));
   if (tabSbBtn) tabSbBtn.addEventListener('click', () => setActiveWorkspaceTab('supabase'));
   if (sbStockSel) sbStockSel.addEventListener('change', () => renderSupabaseLabView(sbStockSel.value));
-  if (sbReloadBtn) sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
+  if (sbReloadBtn) {
+    sbReloadBtn.addEventListener('click', () => loadAndRenderSupabaseLab(true));
+    if (!document.getElementById('sb-usa-china-btn')) {
+      const ucBtn = document.createElement('button');
+      ucBtn.type = 'button';
+      ucBtn.id = 'sb-usa-china-btn';
+      ucBtn.className = 'sb-style-tab';
+      ucBtn.textContent = '🌐 Relate to USA/China';
+      ucBtn.title = 'Compare your 145+ stocks & SECTOR_MAP against 15–20 year USA/China growth stages';
+      ucBtn.addEventListener('click', () => {
+        isSbUsaChinaMode = !isSbUsaChinaMode;
+        ucBtn.classList.toggle('active', isSbUsaChinaMode);
+        const selEl = document.getElementById('sb-stock-select');
+        renderSupabaseLabView(selEl ? selEl.value : '');
+      });
+      sbReloadBtn.parentNode.insertBefore(ucBtn, sbReloadBtn.nextSibling);
+    }
+  }
   if (mfSyncBtn) mfSyncBtn.addEventListener('click', () => loadAndRenderMutualFundsView(true));
   const mfKiteLoginBtn = document.getElementById('mf-kite-login-btn');
   if (mfKiteLoginBtn) {
@@ -5733,6 +5750,425 @@ function getFundManagerFactorBadgesHtml(factors) {
   ).join('')}</div>`;
 }
 
+let isSbUsaChinaMode = false;
+let currentSbUsaChinaSubtab = 'sectors'; // 'sectors' | 'multibaggers' | 'weaklings'
+
+const USA_CHINA_SECTOR_PLAYBOOK = {
+  "Power Grid, Transformers & Clean Energy": {
+    horizon: "10–15 Yrs",
+    analogy: "China's 2005–2018 grid, UHV transmission, & industrial electrification boom + US grid modernization/data-center power buildout.",
+    growthScore: 95,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Keep grid equipment, HV transformers, & clean energy leaders; prune low-margin or debt-heavy laggards."
+  },
+  "AI Hardware, Cloud Compute & Data Centers": {
+    horizon: "10–15 Yrs",
+    analogy: "US cloud/compute infra buildout & China's domestic hardware/networking scaling as enterprise digitization & AI compute expand.",
+    growthScore: 94,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Concentrate on genuine compute/infra/server/networking enablers; trim weak/unprofitable peripherals."
+  },
+  "EMS (Electronic Manufacturing Services)": {
+    horizon: "10–15 Yrs",
+    analogy: "China's 2002–2016 electronics manufacturing & supply-chain localization wave now shifting via PLI & China+1 into India.",
+    growthScore: 92,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Favor scale EMS players with strong ROCE, repeat OEM customers, & cash discipline; trim thin-margin assemblers."
+  },
+  "Defense & Naval Shipbuilding": {
+    horizon: "10–15 Yrs",
+    analogy: "Multi-decade sovereign defense indigenization, naval fleet expansion, & aerospace/electronics localization.",
+    growthScore: 90,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Hold order-book-backed prime & subsystem compounders; trim pure headline-driven spikes lacking execution."
+  },
+  "Pharma APIs, CDMO & Formulations": {
+    horizon: "10–15 Yrs",
+    analogy: "China's CDMO/API ascent in global pharma supply chains plus chronic-care & specialty formulation expansion.",
+    growthScore: 88,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Back USFDA/EU-compliant CDMO, API, & specialty players with clean balance sheets; trim chronic margin laggards."
+  },
+  "Hospitals & Diagnostic Services": {
+    horizon: "10–15 Yrs",
+    analogy: "US/China rise in per-capita healthcare spending, hospital bed density, & diagnostic penetration as middle-class incomes & longevity rise.",
+    growthScore: 87,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Keep multi-specialty hospital networks & diagnostic brands with high ROCE/ARPOB; trim weak/high-debt units."
+  },
+  "Auto Components & EV": {
+    horizon: "10–15 Yrs",
+    analogy: "China's 2005–2020 auto & EV component supply-chain explosion alongside vehicle penetration rising from low-middle income levels.",
+    growthScore: 85,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Retain EV/powertrain/precision auto-ancillary winners; prune legacy parts losing share to EVs or weak margins."
+  },
+  "Specialty & Fluorine Chemicals": {
+    horizon: "10–15 Yrs",
+    analogy: "China's 2005–2017 specialty & fluorine chemical dominance—high switching costs and complex chemistries creating multi-year moats.",
+    growthScore: 84,
+    stance: "Consolidate to Winners",
+    consolidationNote: "Hold high-ROCE specialty/fluorine leaders; trim commodity chemical laggards with weak cash conversion."
+  },
+  "Financial Market Infrastructure & FinTech": {
+    horizon: "10–15 Yrs",
+    analogy: "US financial market deepening & retail capital-markets participation over 15–20 years as household savings financialize.",
+    growthScore: 84,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "High-moat exchanges, depositories/RTAs, & wealth/fintech platforms compound strongly with market volumes."
+  },
+  "Aerospace Engineering": {
+    horizon: "10–15 Yrs",
+    analogy: "Global aerospace supply-chain diversification & commercial/defense aviation fleet growth over a 10–15 year cycle.",
+    growthScore: 83,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Keep certified precision aerospace suppliers; prune low-margin sub-scale vendors."
+  },
+  "Medical Devices & Drug Delivery Polymers": {
+    horizon: "10–15 Yrs",
+    analogy: "MedTech & precision drug-delivery adoption mirroring rising healthcare standards and chronic therapy adherence.",
+    growthScore: 82,
+    stance: "Maintain & Scale Leaders",
+    consolidationNote: "Hold patented/specialized delivery & device compounders; review slower-growing peers."
+  },
+  "Precision CNC & Industrial Machinery": {
+    horizon: "10–15 Yrs",
+    analogy: "Factory automation & precision machine-tool adoption as manufacturing scales across auto, defense, & electronics.",
+    growthScore: 80,
+    stance: "Consolidate to Winners",
+    consolidationNote: "Keep high-ROCE CNC/automation leaders; trim cyclical machine makers with weak cash flow."
+  },
+  "Financials & NBFC": {
+    horizon: "10–15 Yrs",
+    analogy: "Credit penetration & retail/MSME lending expansion across under-banked segments over a multi-decade cycle.",
+    growthScore: 78,
+    stance: "Consolidate to Winners",
+    consolidationNote: "Favor strong asset quality, granular retail/secured lending, & healthy ROE; trim high-stress lenders."
+  },
+  "Home Services & Consumer Tech": {
+    horizon: "10–15 Yrs",
+    analogy: "China's rapid consumer internet, quick-commerce, & urban service-platform adoption as urban disposable incomes rose.",
+    growthScore: 76,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Back profitable or unit-economics-improving platforms; trim cash-burn laggards with weak returns."
+  },
+  "Beauty, Eyewear & Fashion Retail": {
+    horizon: "10–15 Yrs",
+    analogy: "Organized retail & branded personal-care/eyewear shift from unorganized/local shops to national omnichannel brands.",
+    growthScore: 74,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Keep brand leaders with positive store/unit economics; prune chronic loss-makers."
+  },
+  "Hospitality & Resorts": {
+    horizon: "10–15 Yrs",
+    analogy: "Domestic & business travel/tourism compounding as middle-class travel frequency rises over 10–15 years.",
+    growthScore: 72,
+    stance: "Consolidate to Winners",
+    consolidationNote: "Favor asset-light or high-occupancy hospitality leaders; trim weaker properties."
+  },
+  "Industrial Pipes & Metal Tubes": {
+    horizon: "10–15 Yrs",
+    analogy: "Water, plumbing, oil/gas, & structural steel pipe demand tied to urbanization and infrastructure capex.",
+    growthScore: 70,
+    stance: "Consolidate to Winners",
+    consolidationNote: "Keep value-added/branded pipe leaders; trim commodity pipe laggards."
+  },
+  "Water & Wastewater Treatment EPC": {
+    horizon: "10–15 Yrs",
+    analogy: "Urban water treatment, recycling, & municipal infrastructure scaling alongside industrial & city growth.",
+    growthScore: 69,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Watch receivable cycles & cash conversion closely; keep only disciplined EPC players."
+  },
+  "Digital Media & Music IP": {
+    horizon: "10–15 Yrs",
+    analogy: "Catalog IP monetization & digital streaming/short-form media licensing growth.",
+    growthScore: 68,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Favor deep music/IP catalog owners with steady royalties; review higher-churn media plays."
+  },
+  "Port Dredging & Marine Vessels": {
+    horizon: "10–15 Yrs",
+    analogy: "Maritime trade, port capacity, & coastal/inland vessel modernization along India's coastline.",
+    growthScore: 68,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Keep specialized marine/dredging operators with steady utilization; trim lumpy/weak peers."
+  },
+  "Agriculture": {
+    horizon: "10–15 Yrs",
+    analogy: "Agro-chemical & crop-protection export/domestic demand with weather & global ag-cycle volatility.",
+    growthScore: 65,
+    stance: "Prune Weaklings",
+    consolidationNote: "Hold only resilient export/formulation players; trim weak-margin or high-working-capital laggards."
+  },
+  "Alcohol and Beverages": {
+    horizon: "10–15 Yrs",
+    analogy: "Premiumization & state-regulated alcobev consumption growth; strong brands win, state pricing/duties add friction.",
+    growthScore: 66,
+    stance: "Selective / Consolidate",
+    consolidationNote: "Favor premium portfolio & margin-accretive players; trim low-margin/weak-ROCE names."
+  }
+};
+
+function getUsaChinaSectorProfile(sectorName) {
+  const sec = sectorName || 'Other';
+  if (USA_CHINA_SECTOR_PLAYBOOK[sec]) {
+    return { sector: sec, ...USA_CHINA_SECTOR_PLAYBOOK[sec] };
+  }
+  return {
+    sector: sec,
+    horizon: "10–15 Yrs",
+    analogy: "Broad domestic/industrial growth track; evaluate secular moat vs. cyclical/commodity drag.",
+    growthScore: 62,
+    stance: "Prune Weaklings",
+    consolidationNote: "Consolidate toward high-ROCE, strong-cash leaders; trim weak or stagnant holdings."
+  };
+}
+
+function buildUsaChinaPerspectiveModel(allSnaps, fundMap) {
+  const stocks = Store.getStocks() || [];
+  const snapBySym = new Map();
+  (allSnaps || []).forEach(s => {
+    const t = getCleanTicker(s.ticker || '').toUpperCase();
+    if (t) snapBySym.set(t, s);
+  });
+
+  // Merge all tracked stocks (from Store + snapshots) so 145+ holdings are covered
+  const universe = [];
+  const seen = new Set();
+  stocks.forEach(([rawSym, rawComp, rawTier, rawQty = 0, rawAvg = 0]) => {
+    const t = getCleanTicker(rawSym || '').toUpperCase();
+    if (!t || seen.has(t)) return;
+    seen.add(t);
+    const s = snapBySym.get(t) || {};
+    const f = fundMap.get(t) || getCachedFundamentals(t) || {};
+    const sec = SECTOR_MAP[t] || SECTOR_MAP[rawSym] || 'Other';
+    const secProf = getUsaChinaSectorProfile(sec);
+    const garp = s.garp_score != null ? Number(s.garp_score) : null;
+    const rocePct = f.roce != null ? Number(f.roce) * 100
+      : (f.return_on_equity != null ? Number(f.return_on_equity) * 100
+      : (s.roce_pct != null ? Number(s.roce_pct) : null));
+    const pat2Q = f.earnings_growth != null ? Number(f.earnings_growth) * 100 : null;
+    const rev2Q = f.revenue_growth != null ? Number(f.revenue_growth) * 100 : null;
+    const cfoRatio = s.cfo_to_ebitda != null ? Number(s.cfo_to_ebitda)
+      : (f.cfo_to_ebitda != null ? Number(f.cfo_to_ebitda) : null);
+    const d200 = s.dist_200d_pct != null ? Number(s.dist_200d_pct) : null;
+    const isCore = CORE_COMPOUNDERS_SET.has(t) || isStockCoreCompounder(t, f, garp);
+
+    // Multi-bagger 10-15Y conviction score (0-100)
+    let mbScore = secProf.growthScore * 0.45;
+    if (isCore) mbScore += 16;
+    if (garp != null) mbScore += Math.max(0, Math.min(20, (garp - 50) * 0.5));
+    if (rocePct != null) {
+      if (rocePct >= 20) mbScore += 10;
+      else if (rocePct >= 14) mbScore += 6;
+      else if (rocePct < 10) mbScore -= 8;
+    }
+    const growthMax = Math.max(pat2Q != null ? pat2Q : 0, rev2Q != null ? rev2Q : 0);
+    if (growthMax >= 25) mbScore += 9;
+    else if (growthMax >= 15) mbScore += 5;
+    if (cfoRatio != null && cfoRatio < 0.50) mbScore -= 8;
+    if (d200 != null && d200 < -20 && (garp == null || garp < 65)) mbScore -= 6;
+    mbScore = Math.max(15, Math.min(99, Math.round(mbScore)));
+
+    // Weakling / consolidation candidate score
+    const isWeakling =
+      (secProf.growthScore <= 66 && (garp == null || garp < 68)) ||
+      (garp != null && garp < 60 && (rocePct == null || rocePct < 14)) ||
+      (d200 != null && d200 < -15 && (garp == null || garp < 70)) ||
+      (cfoRatio != null && cfoRatio < 0.45 && !f.is_capex_heavy);
+
+    universe.push({
+      ticker: t,
+      company: rawComp || s.company || t,
+      sector: sec,
+      secProf,
+      garp,
+      rocePct,
+      pat2Q,
+      rev2Q,
+      cfoRatio,
+      d200,
+      isCore,
+      mbScore,
+      isWeakling
+    });
+  });
+
+  // Group by sector
+  const secGroupMap = new Map();
+  universe.forEach(item => {
+    if (!secGroupMap.has(item.sector)) {
+      secGroupMap.set(item.sector, {
+        sector: item.sector,
+        prof: item.secProf,
+        stocks: [],
+        strongCount: 0,
+        weakCount: 0,
+        avgMb: 0
+      });
+    }
+    const g = secGroupMap.get(item.sector);
+    g.stocks.push(item);
+    if (item.mbScore >= 72 && !item.isWeakling) g.strongCount++;
+    if (item.isWeakling) g.weakCount++;
+  });
+
+  const sectorSummaries = Array.from(secGroupMap.values()).map(g => {
+    const sumMb = g.stocks.reduce((acc, x) => acc + x.mbScore, 0);
+    g.avgMb = g.stocks.length ? Math.round(sumMb / g.stocks.length) : 0;
+    const sortedLeaders = [...g.stocks].sort((a, b) => b.mbScore - a.mbScore);
+    g.topPicks = sortedLeaders.slice(0, 3);
+    g.weakPicks = g.stocks.filter(x => x.isWeakling).sort((a, b) => a.mbScore - b.mbScore);
+    // Sector health: maintain sector if strongCount >= 2 or (prof.growthScore >= 82 && strongCount >= 1)
+    g.maintainSector = g.strongCount >= 2 || (g.prof.growthScore >= 82 && g.strongCount >= 1);
+    return g;
+  }).sort((a, b) => (b.prof.growthScore - a.prof.growthScore) || (b.avgMb - a.avgMb));
+
+  const multiBaggers = [...universe]
+    .filter(x => !x.isWeakling && x.mbScore >= 72)
+    .sort((a, b) => b.mbScore - a.mbScore);
+
+  const weaklings = [...universe]
+    .filter(x => x.isWeakling)
+    .sort((a, b) => a.mbScore - b.mbScore);
+
+  return { universe, sectorSummaries, multiBaggers, weaklings };
+}
+
+function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
+  const model = buildUsaChinaPerspectiveModel(allSnaps, fundMap);
+  const { universe, sectorSummaries, multiBaggers, weaklings } = model;
+  const maintainedSectors = sectorSummaries.filter(s => s.maintainSector);
+
+  const subtabButtonsHtml = `
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'sectors' ? 'active' : ''}" data-uc-subtab="sectors">
+        🌏 10–15Y Sector Playbook (${sectorSummaries.length} Sectors · ${maintainedSectors.length} Strong)
+      </button>
+      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'multibaggers' ? 'active' : ''}" data-uc-subtab="multibaggers">
+        🚀 Multi-Bagger Candidates (${multiBaggers.length})
+      </button>
+      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'weaklings' ? 'active' : ''}" data-uc-subtab="weaklings">
+        ✂️ Sector Weaklings &amp; Consolidation (${weaklings.length})
+      </button>
+    </div>
+  `;
+
+  let tabContentHtml = '';
+
+  if (currentSbUsaChinaSubtab === 'sectors') {
+    const rows = sectorSummaries.map(g => {
+      const topNames = g.topPicks.map(p => `${p.ticker} (${p.mbScore})`).join(', ') || '—';
+      const secActionBadge = g.maintainSector
+        ? `<span style="color:var(--emerald); font-weight:800; font-size:11px;">✓ Maintain Sector</span>`
+        : `<span style="color:var(--amber); font-weight:800; font-size:11px;">⚖️ Trim / Consolidate</span>`;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(g.sector)}</strong><div style="font-size:10.5px; color:var(--ink-muted);">${g.stocks.length} stocks · ${g.strongCount} strong / ${g.weakCount} weak</div></td>
+          <td><strong style="color:var(--teal);">${g.prof.growthScore}/100</strong><div style="font-size:10.5px; color:var(--ink-soft);">Avg MB ${g.avgMb}</div></td>
+          <td style="font-size:11.5px; color:var(--ink-soft); max-width:300px;">${escapeHtml(g.prof.analogy)}</td>
+          <td style="font-family:'SF Mono',monospace; font-size:11px;">${escapeHtml(topNames)}</td>
+          <td>${secActionBadge}<div style="font-size:10.5px; color:var(--ink-muted); margin-top:2px;">${escapeHtml(g.prof.consolidationNote)}</div></td>
+        </tr>
+      `;
+    }).join('');
+
+    tabContentHtml = `
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>Sector (SECTOR_MAP)</th>
+              <th>10–15Y Score</th>
+              <th>USA / China 15–20Y Historical Parallel</th>
+              <th>Top Stocks in Sector</th>
+              <th>Consolidation Action</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  } else if (currentSbUsaChinaSubtab === 'multibaggers') {
+    const mbRows = multiBaggers.slice(0, 45).map((item, idx) => `
+      <tr>
+        <td><strong>#${idx + 1} ${escapeHtml(item.ticker)}</strong><div style="font-size:11px; color:var(--ink-soft);">${escapeHtml(item.company)}</div></td>
+        <td><span style="font-size:11.5px; color:var(--ink);">${escapeHtml(item.sector)}</span></td>
+        <td><strong style="color:var(--emerald); font-family:'SF Mono',monospace;">${item.mbScore}/100</strong></td>
+        <td style="font-family:'SF Mono',monospace; font-size:11px;">GARP ${item.garp != null ? item.garp : '—'} · ROCE ${item.rocePct != null ? item.rocePct.toFixed(1) + '%' : '—'}</td>
+        <td style="font-size:11px; color:var(--ink-soft); max-width:260px;">${escapeHtml(item.secProf.analogy)}</td>
+      </tr>
+    `).join('');
+
+    tabContentHtml = `
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>Stock</th>
+              <th>Sector</th>
+              <th>10–15Y MB Fit</th>
+              <th>Quality / Growth</th>
+              <th>Secular Tailwind Basis</th>
+            </tr>
+          </thead>
+          <tbody>${mbRows || `<tr><td colspan="5" style="text-align:center;">Run GARP Auto-Audit &amp; load fundamentals to score multi-bagger fit.</td></tr>`}</tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    const wRows = weaklings.slice(0, 50).map(item => {
+      const secObj = sectorSummaries.find(s => s.sector === item.sector);
+      const secStrong = secObj ? secObj.strongCount : 0;
+      const reason = item.d200 != null && item.d200 < -15
+        ? `Below 200D (${item.d200.toFixed(1)}%) & weaker multi-year fit`
+        : (item.cfoRatio != null && item.cfoRatio < 0.45
+            ? `Weak cash conversion (${Math.round(item.cfoRatio * 100)}%)`
+            : `Lower 10–15Y secular score (${item.mbScore}/100)`);
+      const actionTxt = secStrong >= 2
+        ? `Swap for sector leader (sector has ${secStrong} strong names)`
+        : `Trim / exit to consolidate 145+ holdings`;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(item.ticker)}</strong><div style="font-size:11px; color:var(--ink-soft);">${escapeHtml(item.company)}</div></td>
+          <td>${escapeHtml(item.sector)} <span style="font-size:10.5px; color:var(--ink-muted);">(${secStrong} strong)</span></td>
+          <td style="font-size:11px; color:var(--rose); font-weight:700;">${escapeHtml(reason)}</td>
+          <td style="font-size:11px; color:var(--amber); font-weight:700;">${escapeHtml(actionTxt)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    tabContentHtml = `
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>Weakling Stock</th>
+              <th>Sector &amp; Peers</th>
+              <th>Why Flagged</th>
+              <th>Consolidation Move</th>
+            </tr>
+          </thead>
+          <tbody>${wRows || `<tr><td colspan="4" style="text-align:center;">No weakling candidates flagged with current data.</td></tr>`}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="sb-insight-box" style="margin-bottom:14px;">
+      <div class="sb-insight-head">🌐 USA &amp; China 15–20 Year Parallel → India 10–15 Year Consolidation (${universe.length} Stocks Tracked)</div>
+      <ul class="sb-insight-list">
+        <li><strong>The Macro Parallel:</strong> China (early-2000s to mid-2010s) scaled manufacturing, power grids, electronics/EMS, &amp; chemicals; the US (2005–2020+) compounded capital markets, healthcare, &amp; cloud/compute infrastructure. India sits at a similar inflection with domestic capex, financialization, &amp; supply-chain shifts.</li>
+        <li><strong>How to Consolidate 145+ Stocks:</strong> Keep high-conviction multi-bagger candidates in high-tailwind sectors, maintain sectors with multiple strong performers (<strong>${maintainedSectors.length} sectors</strong>), and prune weaklings or swap into sector leaders.</li>
+      </ul>
+    </div>
+    ${subtabButtonsHtml}
+    ${tabContentHtml}
+  `;
+}
+
 let sbAnalyticsCache = null;
 
 let currentSbStyleFilter = 'all';
@@ -6016,6 +6452,17 @@ function renderSupabaseLabView(selectedTicker) {
       latestSnapByTicker.set(t, row);
     }
   });
+
+  if (isSbUsaChinaMode) {
+    bodyEl.innerHTML = renderUsaChinaPerspectivePanel(Array.from(latestSnapByTicker.values()), fundMap);
+    bodyEl.querySelectorAll('.sb-style-tab[data-uc-subtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSbUsaChinaSubtab = btn.dataset.ucSubtab || 'sectors';
+        renderSupabaseLabView(selectedTicker);
+      });
+    });
+    return;
+  }
 
   if (selectedTicker) {
     const t = selectedTicker.toUpperCase();
