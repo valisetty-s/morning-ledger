@@ -5630,6 +5630,109 @@ async function hydrateGarpScoresFromSupabase() {
   } catch (e) {}
 }
 
+let currentSbFactorFilter = 'all';
+
+function getFundManagerFactors(ticker, snap, fund = null, garpScore = null) {
+  const cleanT = getCleanTicker(ticker || '').toUpperCase();
+  const f = fund || getCachedFundamentals(cleanT) || {};
+  const s = snap || {};
+
+  const ltp = s.ltp != null ? Number(s.ltp) : (f.current_price != null ? Number(f.current_price) : null);
+  const d20 = s.dma_20 != null ? Number(s.dma_20) : (f.dma_20 != null ? Number(f.dma_20) : null);
+  const d50 = s.dma_50 != null ? Number(s.dma_50) : (f.dma_50 != null ? Number(f.dma_50) : null);
+  const d200 = s.dma_200 != null ? Number(s.dma_200) : (f.dma_200 != null ? Number(f.dma_200) : null);
+  const dist200 = s.dist_200d_pct != null ? Number(s.dist_200d_pct)
+    : ((ltp != null && d200 != null && d200 > 0) ? ((ltp - d200) / d200) * 100 : null);
+
+  const pe = f.trailing_pe != null ? Number(f.trailing_pe) : null;
+  const rawPeg = f.pegRatio != null ? f.pegRatio : f.peg_ratio;
+  const peg = rawPeg != null ? Number(rawPeg) : null;
+
+  const rocePct = f.roce != null ? Number(f.roce) * 100
+    : (f.return_on_equity != null ? Number(f.return_on_equity) * 100
+    : (s.roce_pct != null ? Number(s.roce_pct) : null));
+
+  const cfoRatio = s.cfo_to_ebitda != null ? Number(s.cfo_to_ebitda)
+    : (f.cfo_to_ebitda != null ? Number(f.cfo_to_ebitda) : null);
+
+  const rawDe = s.debt_to_equity != null ? Number(s.debt_to_equity)
+    : (f.debt_to_equity != null ? Number(f.debt_to_equity)
+    : (f.debt_ratio != null ? Number(f.debt_ratio) * 100 : null));
+  const deRatio = rawDe != null ? (rawDe > 3 ? rawDe / 100 : rawDe) : null;
+
+  const pat2Q = f.earnings_growth != null ? Number(f.earnings_growth) * 100 : null;
+  const rev2Q = f.revenue_growth != null ? Number(f.revenue_growth) * 100 : null;
+  const garp = garpScore != null ? Number(garpScore) : (s.garp_score != null ? Number(s.garp_score) : null);
+
+  const sec = String(SECTOR_MAP[cleanT] || SECTOR_MAP[ticker] || '').toLowerCase();
+  const cwipRatio = f.cwip_ratio != null ? Number(f.cwip_ratio) : null;
+  const isCapexHeavy = Boolean(f.is_capex_heavy) || (cwipRatio != null && cwipRatio >= 0.15) ||
+    (s.fixed_asset_ratio != null && Number(s.fixed_asset_ratio) >= 0.45);
+
+  const factors = [];
+
+  // 1. Growth: strong earnings or revenue expansion
+  if ((pat2Q != null && pat2Q >= 20) || (rev2Q != null && rev2Q >= 18)) {
+    factors.push('Growth');
+  }
+
+  // 2. Value: attractive P/E or PEG with reasonable return support
+  if (((pe != null && pe > 0 && pe <= 24) || (peg != null && peg > 0 && peg <= 1.2)) && (rocePct == null || rocePct >= 12)) {
+    factors.push('Value');
+  }
+
+  // 3. Momentum: trading above 20D, 50D, and 200D DMAs with positive cushion above 200D
+  const aboveAllDmas = ltp != null &&
+    (d20 == null || ltp >= d20) &&
+    (d50 == null || ltp >= d50) &&
+    (d200 != null && ltp >= d200);
+  if (aboveAllDmas && (dist200 == null || dist200 >= 3)) {
+    factors.push('Momentum');
+  }
+
+  // 4. Contra: below 200D DMA (or near 52W low) with controlled leverage
+  const isContraTrend = (d200 != null && ltp != null && ltp < d200) || (s.near_52wk_flag === 'near-low');
+  if (isContraTrend && (deRatio == null || deRatio <= 0.8)) {
+    factors.push('Contra');
+  }
+
+  // 5. Quality: high ROCE + strong cash conversion + low leverage
+  if ((rocePct != null && rocePct >= 18) && (cfoRatio == null || cfoRatio >= 0.65) && (deRatio == null || deRatio <= 0.5)) {
+    factors.push('Quality');
+  }
+
+  // 6. GARP: solid GARP score with reasonable PEG
+  if (garp != null && garp >= 75 && (peg == null || (peg > 0 && peg <= 1.8))) {
+    factors.push('GARP');
+  }
+
+  // 7. Turnaround / Cyclical: inflection or capex/cyclical exposure
+  const inflection = getTurnaroundInflectionStatus(cleanT, f, s, {});
+  if (inflection.isInflection || isCapexHeavy || sec.includes('defense') || sec.includes('power') || sec.includes('chemical') || sec.includes('pipe') || sec.includes('ems')) {
+    factors.push('Cyclical/Turn');
+  }
+
+  return factors;
+}
+
+function getFundManagerFactorBadgesHtml(factors) {
+  if (!factors || factors.length === 0) {
+    return `<span class="sb-factor-chip sb-factor-neutral">Unclassified</span>`;
+  }
+  const styleMap = {
+    'Growth': 'sb-factor-growth',
+    'Value': 'sb-factor-value',
+    'Momentum': 'sb-factor-momentum',
+    'Contra': 'sb-factor-contra',
+    'Quality': 'sb-factor-quality',
+    'GARP': 'sb-factor-garp',
+    'Cyclical/Turn': 'sb-factor-cyclical'
+  };
+  return `<div class="sb-factor-pills">${factors.map(fac =>
+    `<span class="sb-factor-chip ${styleMap[fac] || 'sb-factor-neutral'}">${escapeHtml(fac)}</span>`
+  ).join('')}</div>`;
+}
+
 let sbAnalyticsCache = null;
 
 let currentSbStyleFilter = 'all';
@@ -6269,9 +6372,11 @@ function renderSupabaseLabView(selectedTicker) {
     const isLaggard = !isCore && isLowGrowth && isWeakQualityOrTrend;
     const isAccelerating = (patAccel != null && patAccel >= 5) && (opmDelta == null || opmDelta >= 0) && (latestPatYoy != null && latestPatYoy >= 12);
 
+    const factors = getFundManagerFactors(s.ticker, s, f, s.garp_score);
     return {
       ...s,
       isCore,
+      factors,
       garpDelta,
       crossedBelow200,
       crossedAbove200,
@@ -6290,10 +6395,13 @@ function renderSupabaseLabView(selectedTicker) {
   const accelCount = rawAllSnaps.filter(s => s.isAccelerating).length;
 
   const allSnaps = rawAllSnaps.filter(s => {
-    if (currentSbStyleFilter === 'core') return s.isCore;
-    if (currentSbStyleFilter === 'cyclical') return !s.isCore;
-    if (currentSbStyleFilter === 'laggards') return s.isLaggard;
-    if (currentSbStyleFilter === 'accelerating') return s.isAccelerating;
+    if (currentSbStyleFilter === 'core' && !s.isCore) return false;
+    if (currentSbStyleFilter === 'cyclical' && s.isCore) return false;
+    if (currentSbStyleFilter === 'laggards' && !s.isLaggard) return false;
+    if (currentSbStyleFilter === 'accelerating' && !s.isAccelerating) return false;
+    if (currentSbFactorFilter && currentSbFactorFilter !== 'all') {
+      return Array.isArray(s.factors) && s.factors.includes(currentSbFactorFilter);
+    }
     return true;
   });
   const allowedTickers = new Set(allSnaps.map(s => s.ticker));
@@ -6385,11 +6493,12 @@ function renderSupabaseLabView(selectedTicker) {
             <td>${s.garp_score != null ? `${s.garp_score}` : '—'}</td>
             <td>${patTxt}</td>
             <td>${accelTxt}</td>
+            <td>${getFundManagerFactorBadgesHtml(s.factors)}</td>
             <td>${getStockStyleBadgeHtml(s.isCore)}</td>
           </tr>
         `;
         }).join('')
-    : `<tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
+    : `<tr><td colspan="9" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
 
   bodyEl.innerHTML = `
     <div class="sb-kpi-grid">
@@ -6444,6 +6553,17 @@ function renderSupabaseLabView(selectedTicker) {
       <span style="font-weight:700;">Steady</span> (no drift, follow base GARP/DMA plan).
     </div>
 
+    <div class="sb-factor-bar" id="sb-factor-filter-bar" role="group" aria-label="Filter by Fund Manager Style">
+      <span class="sb-factor-bar-lbl">Fund Style Lens:</span>
+      ${['all', 'Growth', 'Value', 'Momentum', 'Contra', 'Quality', 'GARP', 'Cyclical/Turn'].map(facKey => {
+        const cnt = facKey === 'all'
+          ? rawAllSnaps.length
+          : rawAllSnaps.filter(x => Array.isArray(x.factors) && x.factors.includes(facKey)).length;
+        const lbl = facKey === 'all' ? 'All Styles' : facKey;
+        return `<button type="button" class="sb-factor-filter-btn ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
+      }).join('')}
+    </div>
+
     <div class="sb-table-wrap">
       <table class="sb-table">
         <thead>
@@ -6455,6 +6575,7 @@ function renderSupabaseLabView(selectedTicker) {
             <th>GARP</th>
             <th>PAT</th>
             <th>QoQ Accel</th>
+            <th>Fund Styles</th>
             <th>Style</th>
           </tr>
         </thead>
@@ -6462,6 +6583,13 @@ function renderSupabaseLabView(selectedTicker) {
       </table>
     </div>
   `;
+
+  bodyEl.querySelectorAll('.sb-factor-filter-btn[data-sb-factor]').forEach(fBtn => {
+    fBtn.addEventListener('click', () => {
+      currentSbFactorFilter = fBtn.dataset.sbFactor || 'all';
+      renderSupabaseLabView('');
+    });
+  });
 }
 
 
