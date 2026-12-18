@@ -5727,6 +5727,7 @@ function getFundManagerFactorBadgesHtml(factors) {
 }
 
 let isSbUsaChinaMode = false;
+let isSbFundStyleMode = false;
 let currentSbUsaChinaSubtab = 'sectors'; // 'sectors' | 'multibaggers' | 'weaklings'
 
 const USA_CHINA_SECTOR_PLAYBOOK = {
@@ -6033,7 +6034,7 @@ function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
   const maintainedSectors = sectorSummaries.filter(s => s.maintainSector);
 
   const subtabButtonsHtml = `
-    <div class="sb-style-tabs" style="margin-bottom:14px;">
+    <div class="sb-style-tabs">
       <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'sectors' ? 'active' : ''}" data-uc-subtab="sectors">
         🌏 10–15Y Sector Playbook (${sectorSummaries.length} · ${maintainedSectors.length} Strong)
       </button>
@@ -6151,7 +6152,7 @@ function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
     <div class="sb-insight-box" style="margin-bottom:14px;">
       <div class="sb-insight-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <span>🌐 USA &amp; China 15–20 Year Parallel → India 10–15 Year Consolidation (${universe.length} Stocks Tracked)</span>
-        <button type="button" id="uc-back-to-all-btn" class="sb-style-tab" style="padding:4px 10px; font-size:11px;">← Back to All Stocks &amp; Fund Styles</button>
+        <button type="button" id="uc-back-to-all-btn" class="sb-style-tab">← Back to All Stocks &amp; Fund Styles</button>
       </div>
       <ul class="sb-insight-list">
         <li><strong>The Macro Parallel:</strong> China (early-2000s to mid-2010s) scaled manufacturing, power grids, electronics/EMS, &amp; chemicals; the US (2005–2020+) compounded capital markets, healthcare, &amp; cloud/compute infrastructure. India sits at a similar inflection with domestic capex, financialization, &amp; supply-chain shifts.</li>
@@ -6372,7 +6373,7 @@ async function loadAndRenderSupabaseLab(forceReload = false) {
     const opts = ['<option value="">All Stocks — Portfolio Leaderboard</option>'];
     stocks.forEach(([sym, comp]) => {
       const clean = getCleanTicker(sym).toUpperCase();
-      opts.push(`<option value="${escapeHtml(clean)}">${escapeHtml(clean)} — ${escapeHtml(comp)}</option>`);
+      opts.push(`<option value="${escapeHtml(clean)}">${escapeHtml(clean)}</option>`);
     });
     selectEl.innerHTML = opts.join('');
     if (prevVal) selectEl.value = prevVal;
@@ -6426,43 +6427,72 @@ function renderBarRows(items, maxAbsVal, colorClass, unitSuffix = '') {
 }
 
 function ensureSupabaseStyleTabs() {
-  const sbStockSel = document.getElementById('sb-stock-select');
   const existingTabs = Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]'));
   const tabBar = existingTabs.length > 0 ? existingTabs[0].parentNode : null;
+  const accelTab = tabBar ? tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]') : null;
+  const templateClass = accelTab
+    ? accelTab.className.replace(/\bactive\b/g, '').trim()
+    : 'sb-style-tab';
 
-  // Insert Relate to USA/China right after Accelerating QoQ (or at the end of the style bar)
-  if (tabBar && !document.getElementById('sb-usa-china-btn')) {
-    const accelTab = tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]');
-    const ucTab = document.createElement('button');
-    ucTab.type = 'button';
-    ucTab.id = 'sb-usa-china-btn';
-    ucTab.className = 'sb-style-tab' + (isSbUsaChinaMode ? ' active' : '');
-    ucTab.setAttribute('data-sb-style', 'usa-china');
-    ucTab.textContent = '🌐 Relate to USA/China';
-    ucTab.title = '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation';
-    if (accelTab) {
-      accelTab.parentNode.insertBefore(ucTab, accelTab.nextSibling);
-    } else {
-      tabBar.appendChild(ucTab);
+  const insertButton = (id, styleVal, text, title, isActive, afterEl) => {
+    let btn = document.getElementById(id);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = id;
+      btn.setAttribute('data-sb-style', styleVal);
+      btn.textContent = text;
+      btn.title = title;
+      if (afterEl && afterEl.parentNode) {
+        afterEl.parentNode.insertBefore(btn, afterEl.nextSibling);
+      } else if (tabBar) {
+        tabBar.appendChild(btn);
+      }
     }
-  }
+    btn.className = templateClass + (isActive ? ' active' : '');
+    return btn;
+  };
 
-  // Fallback: if no .sb-style-tab bar exists in HTML at all, inject the button next to Reload
-  if (!tabBar && !document.getElementById('sb-usa-china-btn')) {
+  if (tabBar) {
+    const ucBtn = insertButton(
+      'sb-usa-china-btn',
+      'usa-china',
+      '🌐 Relate to USA/China',
+      '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation',
+      isSbUsaChinaMode,
+      accelTab
+    );
+    insertButton(
+      'sb-fund-style-btn',
+      'fund-style',
+      'Fund Style Lense',
+      'Filter stocks by Growth, Value, Momentum, Contra, Quality, GARP & Cyclical/Turn',
+      isSbFundStyleMode,
+      ucBtn
+    );
+  } else {
     const reloadBtn = document.getElementById('sb-reload-btn');
     if (reloadBtn && reloadBtn.parentNode) {
-      const ucTab = document.createElement('button');
-      ucTab.type = 'button';
-      ucTab.id = 'sb-usa-china-btn';
-      ucTab.className = 'sb-style-tab' + (isSbUsaChinaMode ? ' active' : '');
-      ucTab.setAttribute('data-sb-style', 'usa-china');
-      ucTab.textContent = '🌐 Relate to USA/China';
-      ucTab.title = '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation';
-      reloadBtn.parentNode.insertBefore(ucTab, reloadBtn.nextSibling);
+      const ucBtn = insertButton(
+        'sb-usa-china-btn',
+        'usa-china',
+        '🌐 Relate to USA/China',
+        '10–15Y USA/China growth parallel, multi-baggers & weakling consolidation',
+        isSbUsaChinaMode,
+        reloadBtn
+      );
+      insertButton(
+        'sb-fund-style-btn',
+        'fund-style',
+        'Fund Style Lense',
+        'Filter stocks by Growth, Value, Momentum, Contra, Quality, GARP & Cyclical/Turn',
+        isSbFundStyleMode,
+        ucBtn
+      );
     }
   }
 
-  // Bind click handlers once for every style tab including Core Compounders, Cyclical, etc.
+  // Bind click handlers once for every .sb-style-tab button
   Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]')).forEach(btn => {
     if (btn.dataset.sbBound === '1') return;
     btn.dataset.sbBound = '1';
@@ -6470,9 +6500,16 @@ function ensureSupabaseStyleTabs() {
       const styleVal = btn.dataset.sbStyle || 'all';
       if (styleVal === 'usa-china') {
         isSbUsaChinaMode = true;
+        isSbFundStyleMode = false;
         currentSbStyleFilter = 'usa-china';
+      } else if (styleVal === 'fund-style') {
+        isSbUsaChinaMode = false;
+        isSbFundStyleMode = true;
+        currentSbStyleFilter = 'fund-style';
       } else {
         isSbUsaChinaMode = false;
+        isSbFundStyleMode = false;
+        currentSbFactorFilter = 'all';
         currentSbStyleFilter = styleVal;
       }
       document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => {
@@ -6523,6 +6560,7 @@ function renderSupabaseLabView(selectedTicker) {
     if (backBtn) {
       backBtn.addEventListener('click', () => {
         isSbUsaChinaMode = false;
+        isSbFundStyleMode = false;
         currentSbStyleFilter = 'all';
         document.querySelectorAll('.sb-style-tab[data-sb-style]').forEach(b => {
           b.classList.toggle('active', (b.dataset.sbStyle || 'all') === 'all');
@@ -7069,16 +7107,16 @@ function renderSupabaseLabView(selectedTicker) {
       <span style="font-weight:700;">Steady</span> (no drift, follow base GARP/DMA plan).
     </div>
 
-    <div class="sb-factor-bar" id="sb-factor-filter-bar" role="group" aria-label="Filter by Fund Manager Style">
-      <span class="sb-factor-bar-lbl">Fund Style Lens:</span>
+    ${isSbFundStyleMode ? `
+    <div class="sb-style-tabs" id="sb-factor-filter-bar" role="group" aria-label="Filter by Fund Manager Style" style="margin-bottom:12px;">
       ${['all', 'Growth', 'Value', 'Momentum', 'Contra', 'Quality', 'GARP', 'Cyclical/Turn'].map(facKey => {
         const cnt = facKey === 'all'
           ? rawAllSnaps.length
           : rawAllSnaps.filter(x => Array.isArray(x.factors) && x.factors.includes(facKey)).length;
         const lbl = facKey === 'all' ? 'All Styles' : facKey;
-        return `<button type="button" class="sb-factor-filter-btn ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
+        return `<button type="button" class="sb-style-tab ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
       }).join('')}
-    </div>
+    </div>` : ''}
 
     <div class="sb-table-wrap">
       <table class="sb-table">
@@ -7100,7 +7138,7 @@ function renderSupabaseLabView(selectedTicker) {
     </div>
   `;
 
-  bodyEl.querySelectorAll('.sb-factor-filter-btn[data-sb-factor]').forEach(fBtn => {
+  bodyEl.querySelectorAll('.sb-style-tab[data-sb-factor]').forEach(fBtn => {
     fBtn.addEventListener('click', () => {
       currentSbFactorFilter = fBtn.dataset.sbFactor || 'all';
       renderSupabaseLabView('');
