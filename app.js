@@ -5726,6 +5726,93 @@ function getFundManagerFactorBadgesHtml(factors) {
   ).join('')}</div>`;
 }
 
+function getFundStyleActionInfo(factors, isCore = false, crossedBelow200 = false, garpScore = null) {
+  const f = new Set(Array.isArray(factors) ? factors : []);
+  const hasG = f.has('Growth');
+  const hasV = f.has('Value');
+  const hasM = f.has('Momentum');
+  const hasC = f.has('Contra');
+  const hasQ = f.has('Quality');
+  const hasGARP = f.has('GARP');
+  const hasCyc = f.has('Cyclical/Turn');
+
+  if (crossedBelow200 && !hasQ) {
+    return {
+      label: '⚠️ Pause / Review',
+      detail: 'Lost 200D without Quality cushion — wait for base/reclaim',
+      color: 'var(--rose)'
+    };
+  }
+  if (hasG && hasV && hasM && hasQ && hasGARP) {
+    return {
+      label: '💎 Hold & Add on Dips',
+      detail: 'All-rounder firing on all 5 factors — ride trend, stagger adds on 20D/50D pullbacks',
+      color: 'var(--emerald)'
+    };
+  }
+  if (hasV && hasC && hasQ) {
+    return {
+      label: '⏳ Hold / Staggered Accumulate',
+      detail: 'Strong business in drawdown — avoid lump-sum; add in tranches or wait for 20D/50D reclaim',
+      color: 'var(--amber)'
+    };
+  }
+  if (hasG && hasM && (hasQ || hasGARP)) {
+    return {
+      label: '🚀 Ride / Trail 50D',
+      detail: 'Strong earnings + uptrend — hold winner; avoid chasing vertical spikes',
+      color: 'var(--emerald)'
+    };
+  }
+  if (hasV && hasQ && !hasM && !hasG) {
+    return {
+      label: '👀 Accumulate on Base',
+      detail: 'Quality value awaiting growth trigger — buy small tranches only on stabilization',
+      color: 'var(--teal)'
+    };
+  }
+  if (hasC && !hasQ) {
+    return {
+      label: '🛑 Wait / Avoid Averaging',
+      detail: 'Below 200D without Quality floor — wait for earnings inflection before adding',
+      color: 'var(--rose)'
+    };
+  }
+  if (hasG && hasM && !hasV && !hasGARP) {
+    return {
+      label: '⚖️ Hold / Tight Trail',
+      detail: 'Momentum-led with rich valuation — ride with 50D stop, avoid chasing highs',
+      color: 'var(--amber)'
+    };
+  }
+  if (hasCyc && hasG && hasM) {
+    return {
+      label: '🌊 Ride Cycle (Trail 50D)',
+      detail: 'Cyclical/turnaround uptrend — ride wave, review if margins/200D slip',
+      color: 'var(--teal)'
+    };
+  }
+  if (hasQ && isCore) {
+    return {
+      label: '👑 Core Hold',
+      detail: 'Proven compounder — hold for long term, add selectively on dips',
+      color: 'var(--emerald)'
+    };
+  }
+  if (garpScore != null && Number(garpScore) < 60) {
+    return {
+      label: '✂️ Trim / Review',
+      detail: 'Weaker GARP alignment — consider consolidating into higher-conviction leaders',
+      color: 'var(--rose)'
+    };
+  }
+  return {
+    label: '🟢 Hold & Monitor',
+    detail: 'Mixed factor signals — follow base GARP & 200D plan',
+    color: 'var(--ink-soft)'
+  };
+}
+
 let isSbUsaChinaMode = false;
 let isSbFundStyleMode = false;
 let currentSbUsaChinaSubtab = 'sectors'; // 'sectors' | 'multibaggers' | 'weaklings'
@@ -7048,95 +7135,141 @@ function renderSupabaseLabView(selectedTicker) {
             <td>${patTxt}</td>
             <td>${accelTxt}</td>
             <td>${getFundManagerFactorBadgesHtml(s.factors)}</td>
+            <td>${(() => {
+              const act = getFundStyleActionInfo(s.factors, s.isCore, s.crossedBelow200, s.garp_score);
+              return `<div style="line-height:1.3; min-width:170px;">
+                <span style="color:${act.color}; font-weight:800; font-size:11px; display:block;">${escapeHtml(act.label)}</span>
+                <span style="font-size:10.5px; color:var(--ink-soft); display:block;">${escapeHtml(act.detail)}</span>
+              </div>`;
+            })()}</td>
             <td>${getStockStyleBadgeHtml(s.isCore)}</td>
           </tr>
         `;
         }).join('')
-    : `<tr><td colspan="9" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
+    : `<tr><td colspan="10" style="text-align:center; color:var(--ink-muted);">No stocks match this filter yet.</td></tr>`;
 
-  bodyEl.innerHTML = `
-    <div class="sb-kpi-grid">
-      <div class="sb-kpi-box gold-accent">
-        <div class="sb-kpi-lbl">Core Compounders</div>
-        <div class="sb-kpi-val">${coreCount}</div>
-      </div>
-      <div class="sb-kpi-box">
-        <div class="sb-kpi-lbl">Cyclical Stocks</div>
-        <div class="sb-kpi-val">${cyclicalCount}</div>
-      </div>
-      <div class="sb-kpi-box gold-accent">
-        <div class="sb-kpi-lbl">&lt;12% Laggards / Accel</div>
-        <div class="sb-kpi-val">${laggardCount} / ${accelCount}</div>
-      </div>
-      <div class="sb-kpi-box">
-        <div class="sb-kpi-lbl">Above 200-DMA</div>
-        <div class="sb-kpi-val">${above200Count} / ${allSnaps.length || 0}</div>
-      </div>
-    </div>
+  if (isSbFundStyleMode) {
+    bodyEl.innerHTML = `
+      <details style="margin-bottom:12px; padding:10px 12px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border); font-size:11.5px; color:var(--ink-soft); line-height:1.5;">
+        <summary style="cursor:pointer; font-weight:800; color:var(--ink);">📖 Fund Style Glossary &amp; Action Playbook</summary>
+        <div style="margin-top:8px; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+          <div><strong style="color:var(--ink);">Growth:</strong> PAT YoY ≥ 20% or Rev YoY ≥ 18% — earnings engine is expanding.</div>
+          <div><strong style="color:var(--ink);">Value:</strong> P/E ≤ 24 or PEG ≤ 1.2 (ROCE ≥ 12%) — reasonable multiple.</div>
+          <div><strong style="color:var(--ink);">Momentum:</strong> Above 20D/50D/200D (+3% cushion) — trend confirms.</div>
+          <div><strong style="color:var(--ink);">Contra:</strong> Below 200D or near 52W low (D/E ≤ 0.8) — out of favor.</div>
+          <div><strong style="color:var(--ink);">Quality:</strong> ROCE ≥ 18%, CFO/EBITDA ≥ 0.65, D/E ≤ 0.5 — clean cash/balance sheet.</div>
+          <div><strong style="color:var(--ink);">GARP:</strong> GARP score ≥ 75 &amp; PEG ≤ 1.8 — balanced growth at fair price.</div>
+          <div><strong style="color:var(--ink);">Cyclical/Turn:</strong> Capex/inflection or cyclical sector — trail 50D/200D.</div>
+          <div><strong style="color:var(--emerald);">5-Factor All-Rounder:</strong> Hold &amp; stagger adds on pullbacks; watch sizing.</div>
+          <div><strong style="color:var(--amber);">Value + Contra + Quality:</strong> Good business in drawdown; stagger entries, wait for base.</div>
+        </div>
+      </details>
 
-    <div class="sb-insight-box">
-      <div class="sb-insight-head">✦ Portfolio-Level Supabase Synthesis</div>
-      <ul class="sb-insight-list">${portfolioInsights.map(line => `<li>${line}</li>`).join('')}</ul>
-    </div>
-
-    <div class="sb-charts-grid">
-      <div class="sb-chart-card">
-        <div class="sb-chart-title"><span>Top 10 GARP Scores</span><span class="sb-chart-sub">Gold Bars</span></div>
-        ${renderBarRows(topGarpBars, 100, 'sb-bar-fill-gold', '')}
+      <div class="sb-style-tabs" id="sb-factor-filter-bar" role="group" aria-label="Filter by Fund Manager Style" style="margin-bottom:14px;">
+        ${['all', 'Growth', 'Value', 'Momentum', 'Contra', 'Quality', 'GARP', 'Cyclical/Turn'].map(facKey => {
+          const cnt = facKey === 'all'
+            ? rawAllSnaps.length
+            : rawAllSnaps.filter(x => Array.isArray(x.factors) && x.factors.includes(facKey)).length;
+          const lbl = facKey === 'all' ? 'All Styles' : facKey;
+          return `<button type="button" class="sb-style-tab ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
+        }).join('')}
       </div>
-      <div class="sb-chart-card">
-        <div class="sb-chart-title"><span>Top Quarterly PAT Growth (YoY %)</span><span class="sb-chart-sub">Lilac Bars</span></div>
-        ${renderBarRows(topPatBars, Math.max(30, ...topPatBars.map(x => Math.abs(x.value))), 'sb-bar-fill-lilac', '%')}
-      </div>
-      <div class="sb-chart-card">
-        <div class="sb-chart-title"><span>Fixed Asset + CWIP Intensity (%)</span><span class="sb-chart-sub">Gold Bars</span></div>
-        ${renderBarRows(capexIntensityBars, Math.max(50, ...capexIntensityBars.map(x => Math.abs(x.value))), 'sb-bar-fill-gold', '%')}
-      </div>
-      <div class="sb-chart-card">
-        <div class="sb-chart-title"><span>200-DMA Trend Breadth</span><span class="sb-chart-sub">Stocks Count</span></div>
-        ${renderBarRows(dist200Bars, Math.max(1, above200Count, below200Count), 'sb-bar-fill-lilac', '')}
-      </div>
-    </div>
 
-    <div style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border); font-size:11.5px; color:var(--ink-soft); line-height:1.5;">
-      <strong style="color:var(--ink);">📌 Drift / Signal Action Guide:</strong>
-      <span style="color:var(--rose); font-weight:700;">⚠️ &lt;200D Flip</span> (pause fresh buy, wait for base/reclaim) ·
-      <span style="color:var(--emerald); font-weight:700;">🟢 &gt;200D Reclaim</span> (trend restored, eligible to accumulate) ·
-      <span style="color:var(--emerald); font-weight:700;">▲+ GARP</span> (fundamentals improving, add on dips) ·
-      <span style="color:var(--rose); font-weight:700;">▼ GARP</span> (quality slipping, hold off/review) ·
-      <span style="font-weight:700;">Steady</span> (no drift, follow base GARP/DMA plan).
-    </div>
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>Stock</th>
+              <th>Drift / Signal</th>
+              <th>Vs 200D</th>
+              <th>LTP</th>
+              <th>GARP</th>
+              <th>PAT</th>
+              <th>QoQ Accel</th>
+              <th>Fund Styles</th>
+              <th>Action</th>
+              <th>Style</th>
+            </tr>
+          </thead>
+          <tbody>${styleLeaderboardRowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    bodyEl.innerHTML = `
+      <div class="sb-kpi-grid">
+        <div class="sb-kpi-box gold-accent">
+          <div class="sb-kpi-lbl">Core Compounders</div>
+          <div class="sb-kpi-val">${coreCount}</div>
+        </div>
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">Cyclical Stocks</div>
+          <div class="sb-kpi-val">${cyclicalCount}</div>
+        </div>
+        <div class="sb-kpi-box gold-accent">
+          <div class="sb-kpi-lbl">&lt;12% Laggards / Accel</div>
+          <div class="sb-kpi-val">${laggardCount} / ${accelCount}</div>
+        </div>
+        <div class="sb-kpi-box">
+          <div class="sb-kpi-lbl">Above 200-DMA</div>
+          <div class="sb-kpi-val">${above200Count} / ${allSnaps.length || 0}</div>
+        </div>
+      </div>
 
-    ${isSbFundStyleMode ? `
-    <div class="sb-style-tabs" id="sb-factor-filter-bar" role="group" aria-label="Filter by Fund Manager Style" style="margin-bottom:12px;">
-      ${['all', 'Growth', 'Value', 'Momentum', 'Contra', 'Quality', 'GARP', 'Cyclical/Turn'].map(facKey => {
-        const cnt = facKey === 'all'
-          ? rawAllSnaps.length
-          : rawAllSnaps.filter(x => Array.isArray(x.factors) && x.factors.includes(facKey)).length;
-        const lbl = facKey === 'all' ? 'All Styles' : facKey;
-        return `<button type="button" class="sb-style-tab ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
-      }).join('')}
-    </div>` : ''}
+      <div class="sb-insight-box">
+        <div class="sb-insight-head">✦ Portfolio-Level Supabase Synthesis</div>
+        <ul class="sb-insight-list">${portfolioInsights.map(line => `<li>${line}</li>`).join('')}</ul>
+      </div>
 
-    <div class="sb-table-wrap">
-      <table class="sb-table">
-        <thead>
-          <tr>
-            <th>Stock</th>
-            <th>Drift / Signal</th>
-            <th>Vs 200D</th>
-            <th>LTP</th>
-            <th>GARP</th>
-            <th>PAT</th>
-            <th>QoQ Accel</th>
-            <th>Fund Styles</th>
-            <th>Style</th>
-          </tr>
-        </thead>
-        <tbody>${styleLeaderboardRowsHtml}</tbody>
-      </table>
-    </div>
-  `;
+      <div class="sb-charts-grid">
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Top 10 GARP Scores</span><span class="sb-chart-sub">Gold Bars</span></div>
+          ${renderBarRows(topGarpBars, 100, 'sb-bar-fill-gold', '')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Top Quarterly PAT Growth (YoY %)</span><span class="sb-chart-sub">Lilac Bars</span></div>
+          ${renderBarRows(topPatBars, Math.max(30, ...topPatBars.map(x => Math.abs(x.value))), 'sb-bar-fill-lilac', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>Fixed Asset + CWIP Intensity (%)</span><span class="sb-chart-sub">Gold Bars</span></div>
+          ${renderBarRows(capexIntensityBars, Math.max(50, ...capexIntensityBars.map(x => Math.abs(x.value))), 'sb-bar-fill-gold', '%')}
+        </div>
+        <div class="sb-chart-card">
+          <div class="sb-chart-title"><span>200-DMA Trend Breadth</span><span class="sb-chart-sub">Stocks Count</span></div>
+          ${renderBarRows(dist200Bars, Math.max(1, above200Count, below200Count), 'sb-bar-fill-lilac', '')}
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px; padding:10px 12px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border); font-size:11.5px; color:var(--ink-soft); line-height:1.5;">
+        <strong style="color:var(--ink);">📌 Drift / Signal Action Guide:</strong>
+        <span style="color:var(--rose); font-weight:700;">⚠️ &lt;200D Flip</span> (pause fresh buy, wait for base/reclaim) ·
+        <span style="color:var(--emerald); font-weight:700;">🟢 &gt;200D Reclaim</span> (trend restored, eligible to accumulate) ·
+        <span style="color:var(--emerald); font-weight:700;">▲+ GARP</span> (fundamentals improving, add on dips) ·
+        <span style="color:var(--rose); font-weight:700;">▼ GARP</span> (quality slipping, hold off/review) ·
+        <span style="font-weight:700;">Steady</span> (no drift, follow base GARP/DMA plan).
+      </div>
+
+      <div class="sb-table-wrap">
+        <table class="sb-table">
+          <thead>
+            <tr>
+              <th>Stock</th>
+              <th>Drift / Signal</th>
+              <th>Vs 200D</th>
+              <th>LTP</th>
+              <th>GARP</th>
+              <th>PAT</th>
+              <th>QoQ Accel</th>
+              <th>Fund Styles</th>
+              <th>Action</th>
+              <th>Style</th>
+            </tr>
+          </thead>
+          <tbody>${styleLeaderboardRowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
 
   bodyEl.querySelectorAll('.sb-style-tab[data-sb-factor]').forEach(fBtn => {
     fBtn.addEventListener('click', () => {
