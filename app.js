@@ -6120,15 +6120,16 @@ function renderUsaChinaPerspectivePanel(allSnaps, fundMap) {
   const { universe, sectorSummaries, multiBaggers, weaklings } = model;
   const maintainedSectors = sectorSummaries.filter(s => s.maintainSector);
 
+  injectSupabaseTabSyncStyles();
   const subtabButtonsHtml = `
-    <div class="sb-style-tabs">
-      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'sectors' ? 'active' : ''}" data-uc-subtab="sectors">
+    <div class="sb-style-tabs sb-uc-subtabs" role="tablist" aria-label="USA/China Consolidation Views" style="margin-bottom:14px;">
+      <button type="button" role="tab" aria-selected="${currentSbUsaChinaSubtab === 'sectors'}" class="sb-style-tab ${currentSbUsaChinaSubtab === 'sectors' ? 'active' : ''}" data-uc-subtab="sectors">
         🌏 10–15Y Sector Playbook (${sectorSummaries.length} · ${maintainedSectors.length} Strong)
       </button>
-      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'multibaggers' ? 'active' : ''}" data-uc-subtab="multibaggers">
+      <button type="button" role="tab" aria-selected="${currentSbUsaChinaSubtab === 'multibaggers'}" class="sb-style-tab ${currentSbUsaChinaSubtab === 'multibaggers' ? 'active' : ''}" data-uc-subtab="multibaggers">
         🚀 Multi-Bagger Candidates (${multiBaggers.length})
       </button>
-      <button type="button" class="sb-style-tab ${currentSbUsaChinaSubtab === 'weaklings' ? 'active' : ''}" data-uc-subtab="weaklings">
+      <button type="button" role="tab" aria-selected="${currentSbUsaChinaSubtab === 'weaklings'}" class="sb-style-tab ${currentSbUsaChinaSubtab === 'weaklings' ? 'active' : ''}" data-uc-subtab="weaklings">
         ✂️ Sector Weaklings (${weaklings.length})
       </button>
     </div>
@@ -6513,7 +6514,64 @@ function renderBarRows(items, maxAbsVal, colorClass, unitSuffix = '') {
   }).join('')}</div>`;
 }
 
+function injectSupabaseTabSyncStyles() {
+  if (document.getElementById('sb-tab-sync-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'sb-tab-sync-styles';
+  style.textContent = `
+    .sb-style-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-soft, rgba(15, 23, 42, 0.55));
+      border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+      align-items: center;
+    }
+    .sb-style-tab {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong, rgba(148, 163, 184, 0.32));
+      background: var(--surface, #0f1c1b);
+      color: var(--ink-soft, #cbd5e1);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .sb-style-tab:hover {
+      border-color: var(--teal, #14b8a6);
+      color: var(--ink, #f8fafc);
+      background: var(--teal-soft, rgba(20, 184, 166, 0.12));
+    }
+    .sb-style-tab.active {
+      background: var(--teal-soft, rgba(20, 184, 166, 0.18));
+      border-color: var(--teal, #14b8a6);
+      color: var(--ink, #ffffff);
+      box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.35);
+    }
+    .sb-style-tab[data-sb-factor="Growth"].active { background: rgba(16, 185, 129, 0.2); border-color: #10b981; }
+    .sb-style-tab[data-sb-factor="Value"].active { background: rgba(59, 130, 246, 0.2); border-color: #3b82f6; }
+    .sb-style-tab[data-sb-factor="Momentum"].active { background: rgba(20, 184, 166, 0.22); border-color: #14b8a6; }
+    .sb-style-tab[data-sb-factor="Contra"].active { background: rgba(244, 63, 94, 0.2); border-color: #f43f5e; }
+    .sb-style-tab[data-sb-factor="Quality"].active { background: rgba(139, 92, 246, 0.22); border-color: #8b5cf6; }
+    .sb-style-tab[data-sb-factor="GARP"].active { background: rgba(217, 119, 6, 0.22); border-color: #d97706; }
+    .sb-style-tab[data-sb-factor="Cyclical/Turn"].active { background: rgba(99, 102, 241, 0.22); border-color: #6366f1; }
+  `;
+  document.head.appendChild(style);
+}
+
 function ensureSupabaseStyleTabs() {
+  injectSupabaseTabSyncStyles();
   const existingTabs = Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]'));
   const tabBar = existingTabs.length > 0 ? existingTabs[0].parentNode : null;
   const accelTab = tabBar ? tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]') : null;
@@ -7171,7 +7229,8 @@ function renderSupabaseLabView(selectedTicker) {
             ? rawAllSnaps.length
             : rawAllSnaps.filter(x => Array.isArray(x.factors) && x.factors.includes(facKey)).length;
           const lbl = facKey === 'all' ? 'All Styles' : facKey;
-          return `<button type="button" class="sb-style-tab ${currentSbFactorFilter === facKey ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
+          const isAct = currentSbFactorFilter === facKey;
+          return `<button type="button" aria-pressed="${isAct}" class="sb-style-tab ${isAct ? 'active' : ''}" data-sb-factor="${escapeHtml(facKey)}">${escapeHtml(lbl)} (${cnt})</button>`;
         }).join('')}
       </div>
 
