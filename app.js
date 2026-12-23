@@ -415,6 +415,7 @@ let currentGarpFilter = 'all';
 let currentSentiment = 'all';
 let currentSort = 'garp-desc'; 
 let currentTrend = 'all';
+let currentTodayCategory = null; // 'today-buy' | 'today-sell' | null
 let currentListQuery = '';
 let isPrivacyMasked = localStorage.getItem('ml_privacy_mask') === 'true';
 let newsData = null;
@@ -603,6 +604,7 @@ function init() {
       document.querySelectorAll('.chip[data-trend]').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       currentTrend = chip.dataset.trend;
+      currentTodayCategory = null;
 
       const hintEl = document.getElementById('trendHint');
       if (hintEl) {
@@ -722,6 +724,7 @@ function init() {
       currentFilter = 'all';
       currentSentiment = 'all';
       currentTrend = 'all';
+      currentTodayCategory = null;
       currentGarpFilter = 'all';
       currentListQuery = '';
 
@@ -4444,8 +4447,24 @@ function renderDailyTodayBuySellStrip() {
   const analysisBox = document.getElementById('daily-urgent-analysis-box');
   const buyBox = document.getElementById('daily-urgent-box-buy');
   const sellBox = document.getElementById('daily-urgent-box-sell');
-  if (buyBox) buyBox.addEventListener('click', () => renderUrgentAnalysisPanelInto(analysisBox, 'buy', urgentSellItems, urgentBuyItems, stocks));
-  if (sellBox) sellBox.addEventListener('click', () => renderUrgentAnalysisPanelInto(analysisBox, 'sell', urgentSellItems, urgentBuyItems, stocks));
+  const toggleTodayCat = (cat, mode) => {
+    if (currentTodayCategory === cat) {
+      currentTodayCategory = null;
+      if (analysisBox) analysisBox.innerHTML = '';
+    } else {
+      currentTodayCategory = cat;
+      renderUrgentAnalysisPanelInto(analysisBox, mode, urgentSellItems, urgentBuyItems, stocks);
+    }
+    renderContent();
+  };
+  if (buyBox) {
+    buyBox.style.outline = currentTodayCategory === 'today-buy' ? '2px solid var(--emerald)' : '';
+    buyBox.addEventListener('click', () => toggleTodayCat('today-buy', 'buy'));
+  }
+  if (sellBox) {
+    sellBox.style.outline = currentTodayCategory === 'today-sell' ? '2px solid var(--rose)' : '';
+    sellBox.addEventListener('click', () => toggleTodayCat('today-sell', 'sell'));
+  }
 
   host.querySelectorAll('[data-expand-target]').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -4541,7 +4560,12 @@ function renderContent() {
     });
   }
 
-  if (currentTrend !== 'all') {
+  if (currentTodayCategory === 'today-buy' || currentTodayCategory === 'today-sell') {
+    const { urgentBuyItems, urgentSellItems } = buildUrgentBuySellLists();
+    const targetList = currentTodayCategory === 'today-buy' ? urgentBuyItems : urgentSellItems;
+    const allowedSet = new Set(targetList.map(it => getCleanTicker(it.ticker || '').toUpperCase()));
+    filtered = filtered.filter(s => allowedSet.has(getCleanTicker(s.ticker || '').toUpperCase()));
+  } else if (currentTrend !== 'all') {
     if (currentTrend === 'actionable-buys') {
       const savedScoresMap = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
       filtered = filtered.filter(s => {
@@ -4569,7 +4593,7 @@ function renderContent() {
     });
   }
 
-  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || currentGarpFilter !== 'all' || Boolean(currentListQuery);
+  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || currentGarpFilter !== 'all' || Boolean(currentListQuery) || Boolean(currentTodayCategory);
   const resetBtnEl = document.getElementById('reset-filters-btn');
   if (resetBtnEl) resetBtnEl.style.display = 'inline-flex';
 
@@ -4593,6 +4617,7 @@ function renderContent() {
         labels[currentFilter],
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
+        currentTodayCategory === 'today-buy' ? "Today's Buy" : (currentTodayCategory === 'today-sell' ? "Today's Sell" : null),
         currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)),
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
