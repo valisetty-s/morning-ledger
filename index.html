@@ -2854,13 +2854,7 @@
   <div id="filterHint" class="hint-banner"></div>
   <div id="trendHint" class="hint-banner"></div>
   <div id="filterCountBar" class="count-banner"></div>
-
-  <div class="holdings-filter-bar" id="holdings-list-filter-bar">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="lookup-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    <input type="text" id="holdings-list-search" class="holdings-filter-input" placeholder="Filter holdings list by stock name or symbol (e.g. APLAPOLLO, CAMS, Max)..." autocomplete="off">
-    <button type="button" id="holdings-list-search-clear" class="holdings-filter-clear" title="Clear list filter">Clear</button>
-  </div>
-
+  
   <div id="daily-garp-score-filters" class="trend-toolbar" data-daily-only="true" style="display:flex; align-items:center; gap:6px; margin:-4px 0 12px; flex-wrap:wrap;">
     <button type="button" class="chip active" data-garp-filter="all" style="padding:3px 8px; font-size:11px;">All Scores</button>
     <button type="button" class="chip" data-garp-filter="gt70" style="padding:3px 8px; font-size:11px;" title="Show stocks with GARP Score > 70">GARP Score &gt;70</button>
@@ -2869,6 +2863,14 @@
     <button type="button" class="chip" data-garp-filter="today-sell" style="padding:3px 8px; font-size:11px;" title="Show Today's Sell stocks">Today's Sell</button>
     <button type="button" class="chip" data-garp-filter="missing-fundamentals" style="padding:3px 8px; font-size:11px;" title="Show stocks tagged with MISSING_FUNDAMENTALS or missing fundamentals">Missing Fundamentals</button>
   </div>
+
+  <div class="holdings-filter-bar" id="holdings-list-filter-bar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="lookup-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input type="text" id="holdings-list-search" class="holdings-filter-input" placeholder="Filter holdings list by stock name or symbol (e.g. APLAPOLLO, CAMS, Max)..." autocomplete="off">
+    <button type="button" id="holdings-list-search-clear" class="holdings-filter-clear" title="Clear list filter">Clear</button>
+  </div>
+
+  
 
   <div id="content">
     <div class="empty-state">
