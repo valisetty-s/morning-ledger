@@ -465,6 +465,7 @@ function init() {
     renderContent();
     updateStatusBar();
   } else {
+    renderDailyTodayBuySellStrip();
     renderPortfolioAnalytics();
   }
 
@@ -4473,6 +4474,7 @@ function renderDailyTodayBuySellStrip() {
 function renderContent() {
   renderMoversSummary();
   if (!newsData) {
+    renderDailyTodayBuySellStrip();
     contentEl.innerHTML = `<div class="empty-state">
       <div class="glyph">☀</div>
       <h3>Good morning.</h3>
