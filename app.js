@@ -241,6 +241,7 @@ const SECTOR_MAP = {
   "SHILPAMED": "Pharma APIs, CDMO & Formulations",
   "SHRIRAMFIN": "Financials & NBFC",
   "SIGMAADV": "Defense & Naval Shipbuilding",
+  "SIGMAADV-BE": "Defense & Naval Shipbuilding",
   "SJS": "Auto Components & EV",
   "SKYGOLD": "Gems & Jewellery",
   "SONACOMS": "Auto Components & EV",
@@ -852,6 +853,7 @@ function init() {
   // Equity Sub-view Tabs
   const tabDailyBtn = document.getElementById('tab-btn-daily');
   const tabRadarBtn = document.getElementById('tab-btn-radar');
+  if (tabRadarBtn) tabRadarBtn.style.display = 'none';
   const tabChartsBtn = document.getElementById('tab-btn-charts');
   const tabSbBtn = document.getElementById('tab-btn-supabase');
   const sbStockSel = document.getElementById('sb-stock-select');
@@ -911,6 +913,25 @@ function renderPortfolioAnalytics() {
 
   const savedScores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
 
+  const rawProfileStocks = (() => {
+    try {
+      const p = getActiveProfile();
+      const raw = localStorage.getItem(scopedKey('ml_stocks', p)) || (p === 'self' ? localStorage.getItem('ml_stocks') : null);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  })();
+  const zeroQtyAvgByTicker = new Map();
+  rawProfileStocks.forEach((row) => {
+    if (!Array.isArray(row)) return;
+    const clean = getCleanTicker(row[0] || '');
+    const q = Number(row[3]) || 0;
+    const avg = Number(row[4]) || 0;
+    if (clean && q === 0 && avg > 0) {
+      zeroQtyAvgByTicker.set(clean, avg);
+      zeroQtyAvgByTicker.set(String(row[0] || '').trim().toUpperCase(), avg);
+    }
+  });
+
   let totalInvested = 0;
   let totalCurrentVal = 0;
 
@@ -930,6 +951,9 @@ function renderPortfolioAnalytics() {
 
     const q = Number(qty) || 0;
     const avg = Number(avgPrice) || 0;
+    const fallbackZeroQtyPrice = (q === 0 && avg === 0)
+      ? (zeroQtyAvgByTicker.get(cleanT) || zeroQtyAvgByTicker.get(String(ticker || '').toUpperCase()) || 0)
+      : 0;
     const invested = q * avg;
     totalInvested += invested;
     const cachedEntry = newsData && newsData.results ? newsData.results.find(r => r.ticker === ticker || r.ticker === cleanT) : null;
@@ -1712,6 +1736,7 @@ function renderPortfolioAnalytics() {
           <div>
             <div class="hero-val-lbl">Total Invested</div>
             <div class="hero-sub-val">${maskAmt(totalInvested)}</div>
+            ${zeroQtyAvgByTicker.size > 0 ? `<div class="quiet" style="font-size:10.5px; margin-top:2px;">⚠ ${Math.floor(zeroQtyAvgByTicker.size / 2) || 1} zero-qty price rows excluded (e.g. GVT&amp;D, RKFORGE, TATAELXSI)</div>` : ''}
           </div>
           <div>
             <div class="hero-val-lbl">Overall P&amp;L</div>
@@ -4272,6 +4297,179 @@ function getActionSignal(stock, savedScoresMap) {
   return { type: 'hold-neutral', label: '🟢 Hold', color: 'var(--ink-soft)', bg: 'var(--surface-soft)', border: 'var(--border-strong)' };
 }
 
+function buildUrgentBuySellLists(savedScoresMap) {
+  const stocks = Store.getStocks() || [];
+  const savedScores = savedScoresMap || JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+  const radarSource = (newsData && newsData.results && newsData.results.length)
+    ? newsData.results
+    : stocks.map(([ticker, company, tier]) => ({ ticker, company, tier, quote: null }));
+
+  const urgentSellItems = [];
+  const urgentBuyItems = [];
+  radarSource.forEach(s => {
+    const u = getNewsUrgentAction(s, savedScores);
+    if (!u) return;
+    if (u.action === 'sell') urgentSellItems.push(u);
+    else if (u.action === 'buy') urgentBuyItems.push(u);
+  });
+  return { stocks, savedScores, radarSource, urgentSellItems, urgentBuyItems };
+}
+
+function renderUrgentAnalysisPanelInto(targetBox, mode, urgentSellItems, urgentBuyItems, stocks) {
+  if (!targetBox) return;
+  if (!mode) {
+    targetBox.innerHTML = '';
+    return;
+  }
+  const list = mode === 'sell' ? urgentSellItems : urgentBuyItems;
+  const heading = mode === 'sell'
+    ? `🚨 Today's Sell (Urgent Trim/Exit) — Stock Cards, News & DMA Analysis (${list.length})`
+    : `🟢 Today's Buy (Urgent Action) — Stock Cards, News & DMA Analysis (${list.length})`;
+
+  const cardsHtml = list.length
+    ? list.map(it => {
+        const garpTxt = it.garp != null ? `${it.garp}/100` : '—';
+        const pegTxt = it.peg != null ? `${it.peg.toFixed(2)}` : '—';
+        const dmaSum = it.dmaInfo ? it.dmaInfo.summaryText : '—';
+        const d20 = it.dmaInfo ? it.dmaInfo.d20Status : '—';
+        const d50 = it.dmaInfo ? it.dmaInfo.d50Status : '—';
+        const d200 = it.dmaInfo ? it.dmaInfo.d200Status : '—';
+        const factorsHtml = (it.factors || []).map(f => `<li>${escapeHtml(f)}</li>`).join('');
+
+        const matchedStock = it.stockObj
+          || (newsData && Array.isArray(newsData.results)
+              ? newsData.results.find(r => getCleanTicker(r.ticker).toUpperCase() === getCleanTicker(it.ticker).toUpperCase())
+              : null)
+          || { ticker: it.ticker, company: it.company || it.ticker, tier: 'Watch', articles: [], quote: null };
+
+        const ledgerCardHtml = typeof renderEntry === 'function' ? renderEntry(matchedStock) : '';
+
+        return `
+          <div style="padding:12px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface-soft); margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed var(--border);">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; font-family:'SF Mono',monospace; font-size:11px;">
+                <span class="ribbon-fund-pill">GARP: <strong>${escapeHtml(garpTxt)}</strong></span>
+                <span class="ribbon-fund-pill">PEG: <strong>${escapeHtml(pegTxt)}</strong></span>
+                <span class="ribbon-fund-pill">DMAs: <strong>${escapeHtml(dmaSum)}</strong></span>
+              </div>
+              <div style="font-size:11px; font-family:'SF Mono',monospace; color:var(--ink-soft);">
+                20D: <strong>${escapeHtml(d20)}</strong> · 50D: <strong>${escapeHtml(d50)}</strong> · 200D: <strong>${escapeHtml(d200)}</strong>
+              </div>
+            </div>
+            <ul style="margin:0 0 10px 16px; font-size:11.5px; color:var(--ink); line-height:1.45;">
+              ${factorsHtml}
+            </ul>
+            <div class="urgent-reused-ledger-card">${ledgerCardHtml}</div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="quiet">No stocks currently match this urgent category.</div>`;
+
+  targetBox.innerHTML = `
+    <div style="margin-top:10px; padding:12px 14px; border-radius:12px; border:1px solid var(--border-strong); background:var(--surface);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="font-size:12.5px; color:var(--ink);">${escapeHtml(heading)}</strong>
+        <button type="button" class="daily-urgent-close-btn" style="background:none; border:none; color:var(--ink-soft); font-size:11px; font-weight:700; cursor:pointer;">✕ Close</button>
+      </div>
+      ${cardsHtml}
+    </div>
+  `;
+
+  const closeBtn = targetBox.querySelector('.daily-urgent-close-btn');
+  if (closeBtn) closeBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    targetBox.innerHTML = '';
+  });
+
+  targetBox.querySelectorAll('.urgent-reused-ledger-card .ribbon-fund-btn').forEach(fundBtn => {
+    fundBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      fetchAndShowInlineFundamentals(fundBtn.dataset.fundTicker, fundBtn.dataset.fundTarget, fundBtn);
+    });
+  });
+
+  targetBox.querySelectorAll('.urgent-reused-ledger-card .ribbon-ai-btn').forEach(aiBtn => {
+    aiBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const ticker = aiBtn.dataset.ticker;
+      const company = aiBtn.dataset.company;
+      const tier = aiBtn.dataset.tier || 'Watch';
+      const stockData = (newsData && newsData.results) ? newsData.results.find(r => r.ticker === ticker) : null;
+      const articles = stockData ? stockData.articles : [];
+      fetchAndShowAIBriefing(ticker, company, articles, `ai-panel-entry-${ticker}`, aiBtn, tier);
+    });
+  });
+}
+
+function renderDailyTodayBuySellStrip() {
+  const host = document.getElementById('daily-today-buysell-strip');
+  if (!host) return;
+  const { stocks, urgentSellItems, urgentBuyItems } = buildUrgentBuySellLists();
+
+  const mkChips = (items, emptyMsg, prefix) => {
+    if (!items.length) return `<span class="urgent-empty-note">${emptyMsg}</span>`;
+    const primary = items.slice(0, 6);
+    const rest = items.slice(6);
+    const pHtml = primary.map(item =>
+      `<button type="button" class="urgent-stock-chip" data-urgent-ticker="${escapeHtml(item.ticker || '')}" title="${escapeHtml(item.reason)}">${escapeHtml(item.label)}</button>`
+    ).join('');
+    if (!rest.length) return pHtml;
+    const rHtml = rest.map(item =>
+      `<button type="button" class="urgent-stock-chip" data-urgent-ticker="${escapeHtml(item.ticker || '')}" title="${escapeHtml(item.reason)}">${escapeHtml(item.label)}</button>`
+    ).join('');
+    return `${pHtml}<span id="${prefix}-extra" class="urgent-extra-chips" style="display:none;">${rHtml}</span><button type="button" class="urgent-toggle-btn" data-expand-target="${prefix}-extra" data-count="${rest.length}">+${rest.length} more</button>`;
+  };
+
+  host.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin:8px 0 10px;">
+      <div class="urgent-box urgent-buy" id="daily-urgent-box-buy" style="flex:1 1 260px; cursor:pointer; padding:8px 11px; border-radius:10px;" title="Tap to view Today's Buy stock cards, news & DMA analysis">
+        <div class="urgent-box-head" style="margin-bottom:4px;">
+          <span>🟢 Today's Buy (Tap for Analysis)</span>
+          <span>${urgentBuyItems.length}</span>
+        </div>
+        <div class="urgent-pill-list">${mkChips(urgentBuyItems, 'No fresh positive catalysts detected', 'daily-buy')}</div>
+      </div>
+      <div class="urgent-box urgent-sell" id="daily-urgent-box-sell" style="flex:1 1 260px; cursor:pointer; padding:8px 11px; border-radius:10px;" title="Tap to view Today's Sell stock cards, news & DMA analysis">
+        <div class="urgent-box-head" style="margin-bottom:4px;">
+          <span>🚨 Today's Sell (Tap for Analysis)</span>
+          <span>${urgentSellItems.length}</span>
+        </div>
+        <div class="urgent-pill-list">${mkChips(urgentSellItems, 'No negative news shocks detected', 'daily-sell')}</div>
+      </div>
+    </div>
+    <div id="daily-urgent-analysis-box"></div>
+  `;
+
+  const analysisBox = document.getElementById('daily-urgent-analysis-box');
+  const buyBox = document.getElementById('daily-urgent-box-buy');
+  const sellBox = document.getElementById('daily-urgent-box-sell');
+  if (buyBox) buyBox.addEventListener('click', () => renderUrgentAnalysisPanelInto(analysisBox, 'buy', urgentSellItems, urgentBuyItems, stocks));
+  if (sellBox) sellBox.addEventListener('click', () => renderUrgentAnalysisPanelInto(analysisBox, 'sell', urgentSellItems, urgentBuyItems, stocks));
+
+  host.querySelectorAll('[data-expand-target]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const extraEl = document.getElementById(btn.dataset.expandTarget);
+      if (!extraEl) return;
+      const isHidden = extraEl.style.display === 'none';
+      extraEl.style.display = isHidden ? 'contents' : 'none';
+      btn.textContent = isHidden ? 'Show less' : `+${btn.dataset.count} more`;
+      btn.classList.toggle('expanded', isHidden);
+    });
+  });
+
+  host.querySelectorAll('[data-urgent-ticker]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = (btn.dataset.urgentTicker || '').trim();
+      if (!t) return;
+      const match = stocks.find(([sym]) => sym.toUpperCase() === t.toUpperCase());
+      runSingleStockLookup(t, match ? match[1] : t, true);
+      if (lookupResult) lookupResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+}
+
 function renderContent() {
   renderMoversSummary();
   if (!newsData) {
@@ -4414,6 +4612,20 @@ function renderContent() {
     </div>`;
     return;
   }
+
+
+  const below200Chip = document.querySelector('.chip[data-trend="below-200"]');
+  let stripEl = document.getElementById('daily-today-buysell-strip');
+  if (!stripEl) {
+    stripEl = document.createElement('div');
+    stripEl.id = 'daily-today-buysell-strip';
+    if (below200Chip && below200Chip.parentNode) {
+      below200Chip.parentNode.insertBefore(stripEl, below200Chip.nextSibling);
+    } else if (contentEl && contentEl.parentNode) {
+      contentEl.parentNode.insertBefore(stripEl, contentEl);
+    }
+  }
+  renderDailyTodayBuySellStrip();
 
   const sortedFiltered = applySorting(filtered, currentSort);
   contentEl.innerHTML = `<div class="section">${sortedFiltered.map(renderEntry).join('')}</div>`;
@@ -6356,7 +6568,7 @@ function switchMfChildTab(childTab) {
 }
 
 function setActiveWorkspaceTab(tabName) {
-  const activeTab = ['daily', 'radar', 'charts', 'supabase'].includes(tabName) ? tabName : 'daily';
+  const activeTab = ['daily', 'charts', 'supabase'].includes(tabName) ? tabName : 'daily';
   const dailyBtn = document.getElementById('tab-btn-daily');
   const radarBtn = document.getElementById('tab-btn-radar');
   const chartsBtn = document.getElementById('tab-btn-charts');

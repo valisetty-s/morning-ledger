@@ -1341,7 +1341,7 @@
   }
   @media (min-width: 768px) {
     .radar-body .radar-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .radar-body .radar-tile {
@@ -2723,14 +2723,8 @@
     <!-- Equity Subview Tabs: Daily Ledger, Action Radar, Analysis Charts, Supabase Lab -->
     <div class="main-view-tabs" role="tablist" aria-label="Equity Views">
       <button type="button" class="view-tab-btn tab-daily active" id="tab-btn-daily" role="tab" aria-selected="true">📰 Daily Ledger</button>
-      <button type="button" class="view-tab-btn tab-radar" id="tab-btn-radar" role="tab" aria-selected="false">🎯 Action Radar</button>
       <button type="button" class="view-tab-btn tab-charts" id="tab-btn-charts" role="tab" aria-selected="false">📊 Analysis Charts</button>
       <button type="button" class="view-tab-btn tab-supabase" id="tab-btn-supabase" role="tab" aria-selected="false">✦ Supabase Lab</button>
-    </div>
-
-    <!-- Dedicated Action Radar Tab -->
-    <div id="action-radar-tab" class="radar-tab-shell" style="display: none;" role="tabpanel">
-      <div id="action-radar-container"></div>
     </div>
 
     <!-- Dedicated Analysis Charts Tab -->
@@ -2855,6 +2849,7 @@
       <button class="chip" data-trend="dip-buy" title="Price < 50D but > 200D" style="padding:3px 7px; font-size:10.5px;">🎯 Dip-Buy</button>
       <button class="chip" data-trend="below-200" title="Price < 200D" style="padding:3px 7px; font-size:10.5px;">⚠️ &lt;200D</button>
     </div>
+    <div id="daily-today-buysell-strip"></div>
   </div>
 
   <div id="filterHint" class="hint-banner"></div>
