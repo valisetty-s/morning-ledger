@@ -4532,11 +4532,10 @@ function renderContent() {
       if (currentGarpFilter === 'missing-fundamentals') {
         const fund = getCachedFundamentals(clean);
         const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
-        const hasMissingField = Array.isArray(scObj && scObj.missingFields) && scObj.missingFields.includes('Fundamentals');
+        const missingArr = Array.isArray(scObj && scObj.missingFields) ? scObj.missingFields : [];
+        const hasMissingField = missingArr.length > 0;
         const metaMissing = Boolean(scObj && scObj.missing_fundamentals === true);
-        const explicitlyHasFund = scObj && scObj.missing_fundamentals === false && scObj.score != null;
-        if (explicitlyHasFund) return false;
-        return metaMissing || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField || (!fund && (!scObj || scObj.score == null));
+        return metaMissing || statusStr === 'MISSING_FUNDAMENTALS' || hasMissingField || !fund || (!scObj || scObj.score == null);
       }
       return true;
     });
@@ -5376,9 +5375,11 @@ async function runBulkGarpAudit() {
   const hasNullGarp = (sym) => {
     const clean = getCleanTicker(sym).toUpperCase();
     if (dbMissingFundSet.has(clean) || dbNullSet.has(clean)) return true;
-    if (dbScoredSet.has(clean)) return false;
     const sObj = savedScores[sym] || savedScores[clean];
-    return !sObj || sObj.status === 'MISSING_FUNDAMENTALS' || sObj.score == null || Number.isNaN(Number(sObj.score));
+    const hasMissingArr = Boolean(sObj && Array.isArray(sObj.missingFields) && sObj.missingFields.length > 0);
+    if (sObj && (sObj.missing_fundamentals === true || sObj.status === 'MISSING_FUNDAMENTALS' || hasMissingArr)) return true;
+    if (dbScoredSet.has(clean)) return false;
+    return !sObj || sObj.score == null || Number.isNaN(Number(sObj.score));
   };
 
   // Start with stocks having NULL GARP score first, then continue in chronological/list order
