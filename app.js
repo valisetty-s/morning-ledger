@@ -4640,13 +4640,13 @@ function renderContent() {
   }
 
 
-  const below200Chip = document.querySelector('.chip[data-trend="below-200"]');
+  const garpFilterBar = document.getElementById('daily-garp-score-filters');
   let stripEl = document.getElementById('daily-today-buysell-strip');
   if (!stripEl) {
     stripEl = document.createElement('div');
     stripEl.id = 'daily-today-buysell-strip';
-    if (below200Chip && below200Chip.parentNode) {
-      below200Chip.parentNode.insertBefore(stripEl, below200Chip.nextSibling);
+    if (garpFilterBar && garpFilterBar.parentNode) {
+      garpFilterBar.parentNode.insertBefore(stripEl, garpFilterBar);
     } else if (contentEl && contentEl.parentNode) {
       contentEl.parentNode.insertBefore(stripEl, contentEl);
     }
