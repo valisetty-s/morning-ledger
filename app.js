@@ -466,8 +466,7 @@ function init() {
     renderContent();
     updateStatusBar();
   } else {
-    renderDailyTodayBuySellStrip();
-    renderPortfolioAnalytics();
+        renderPortfolioAnalytics();
   }
 
   const cuesBtn = $('#global-cues-btn');
@@ -4493,8 +4492,7 @@ function renderDailyTodayBuySellStrip() {
 function renderContent() {
   renderMoversSummary();
   if (!newsData) {
-    renderDailyTodayBuySellStrip();
-    contentEl.innerHTML = `<div class="empty-state">
+        contentEl.innerHTML = `<div class="empty-state">
       <div class="glyph">☀</div>
       <h3>Good morning.</h3>
       <p>Tap "Fetch today's news" above to pull the latest headlines for every stock in your portfolio before the market opens.</p>
@@ -4548,6 +4546,12 @@ function renderContent() {
       const sc = scObj && scObj.score != null ? Number(scObj.score) : null;
       if (currentGarpFilter === 'gt70') return sc != null && sc > 70;
       if (currentGarpFilter === 'lt70') return sc != null && sc < 70;
+      if (currentGarpFilter === 'today-buy' || currentGarpFilter === 'today-sell') {
+        const { urgentBuyItems, urgentSellItems } = buildUrgentBuySellLists(scoresMap);
+        const targetList = currentGarpFilter === 'today-buy' ? urgentBuyItems : urgentSellItems;
+        const allowed = new Set(targetList.map(it => getCleanTicker(it.ticker || '').toUpperCase()));
+        return allowed.has(clean);
+      }
       if (currentGarpFilter === 'missing-fundamentals') {
         const fund = getCachedFundamentals(clean);
         const statusStr = String((scObj && (scObj.status || scObj.missingFundStatus)) || '').toUpperCase();
@@ -4618,7 +4622,7 @@ function renderContent() {
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
         currentTodayCategory === 'today-buy' ? "Today's Buy" : (currentTodayCategory === 'today-sell' ? "Today's Sell" : null),
-        currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)),
+        currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'today-buy' ? "Today's Buy" : (currentGarpFilter === 'today-sell' ? "Today's Sell" : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)))),
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 
@@ -4651,8 +4655,7 @@ function renderContent() {
       contentEl.parentNode.insertBefore(stripEl, contentEl);
     }
   }
-  renderDailyTodayBuySellStrip();
-
+  
   const sortedFiltered = applySorting(filtered, currentSort);
   contentEl.innerHTML = `<div class="section">${sortedFiltered.map(renderEntry).join('')}</div>`;
   requestAnimationFrame(() => {
