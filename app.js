@@ -1,80 +1,80 @@
 const DEFAULT_STOCKS = [
-  ["VBL","Varun Beverages","Top30",0,0],["SHRIRAMFIN","Shriram Finance","Top30",0,0],
-  ["MAXHEALTH","Max Healthcare","Top30",0,0],["CGPOWER","CG Power & Industrial","Top30",0,0],
-  ["MTARTECH","MTAR Technologies","Top30",0,0],["CAMS","CAMS","Top30",0,0],
-  ["BSE","BSE Ltd","Top30",0,0],["LAURUSLABS","Laurus Labs","Top30",0,0],
-  ["DATAPATTNS","Data Patterns","Top30",0,0],["RAINBOW","Rainbow Children's Medicare","Top30",0,0],
-  ["KFINTECH","KFin Technologies","Top30",0,0],["THYROCARE","Thyrocare Technologies","Top30",0,0],
-  ["BEL","Bharat Electronics","Top30",0,0],["VINATIORGA","Vinati Organics","Top30",0,0],
-  ["CENTUM","Centum Electronics","Watch",0,0],
-  ["SRF","SRF Ltd","Top30",0,0],["PARAS","Paras Defence","Top30",0,0],
-  ["YATHARTH","Yatharth Hospital","Top30",0,0],["AFFLE","Affle India","Top30",0,0],
-  ["SONACOMS","Sona BLW Precision","Top30",0,0],["UNIMECH","Unimech Aerospace","Top30",0,0],
-  ["KAYNES","Kaynes Technology","Top30",0,0],["IZMO","izmo Ltd","Top30",0,0],
-  ["SYRMA","Syrma SGS Technology","Top30",0,0],["ZENTEC","Zen Technologies","Top30",0,0],
-  ["M&M","Mahindra & Mahindra","Top30",0,0],["ZYDUSLIFE","Zydus Lifesciences","Top30",0,0],
-  ["NETWEB","Netweb Technologies","Top30",0,0],["SUZLON","Suzlon Energy","Top30",0,0],
-  ["CYIENTDLM","Cyient DLM","Top30",0,0],["SYNGENE","Syngene International","Top30",0,0],
-  ["WAAREEENER","Waaree Energies","Top31-50",0,0],["TARIL","Transformers & Rectifiers","Top31-50",0,0],
-  ["UNOMINDA","UNO Minda","Top31-50",0,0],["MARKSANS","Marksans Pharma","Top31-50",0,0],
-  ["MOTHERSON","Samvardhana Motherson","Top31-50",0,0],["CCL","CCL Products","Top31-50",0,0],
-  ["CPPLUS","CP Plus (Aditya Infotech)","Top31-50",0,0],["HBLENGINE","HBL Engineering","Top31-50",0,0],
-  ["PRAJIND","Praj Industries","Top31-50",0,0],["AARTIIND","Aarti Industries","Top31-50",0,0],
-  ["WABAG","VA Tech Wabag","Top31-50",0,0],["ZAGGLE","Zaggle Prepaid","Top31-50",0,0],
-  ["GRAVITA","Gravita India","Top31-50",0,0],["SAREGAMA","Saregama India","Top31-50",0,0],
-  ["ASTRAMICRO","Astra Microwave","Top31-50",0,0],["COFORGE","Coforge","Top31-50",0,0],
-  ["PARAGMILK","Parag Milk Foods","Top31-50",0,0],["BDL","Bharat Dynamics","Top31-50",0,0],
-  ["APLAPOLLO","APL Apollo Tubes","Top31-50",0,0],["STALLION","Stallion India Fluorochemicals","Top31-50",0,0],
-  ["VISHNU","Vishnu Chemicals","Top31-50",0,0],["HCLTECH","HCL Technologies","Top31-50",0,0],
-  ["GENUSPOWER","Genus Power","Top31-50",0,0],
-  ["GRSE","Garden Reach Shipbuilders","Top51-75",0,0],["RAILTEL","RailTel","Top51-75",0,0],
-  ["FIEMIND","Fiem Industries","Top51-75",0,0],["RRKABEL","RR Kabel","Top51-75",0,0],
-  ["FCL","Fineotex Chemical","Top51-75",0,0],["BELRISE","Belrise Industries","Top51-75",0,0],
-  ["AXISCADES","AXISCADES Technologies","Top51-75",0,0],["VIMTALABS","Vimta Labs","Top51-75",0,0],
-  ["LTFOODS","LT Foods","Top51-75",0,0],["TEJASNET","Tejas Networks","Top51-75",0,0],
-  ["MAZDOCK","Mazagon Dock","Top51-75",0,0],["MCX","MCX India","Top51-75",0,0],
-  ["E2E","E2E Networks","Top51-75",0,0],["HONASA","Honasa Consumer","Top51-75",0,0],
-  ["UNITDSPR","United Spirits","Top51-75",0,0],["APOLLO","Apollo Micro Systems","Top51-75",0,0],
-  ["KAJARIACER","Kajaria Ceramics","Top51-75",0,0],["AZAD","Azad Engineering","Top51-75",0,0],
-  ["POONAWALLA","Poonawalla Fincorp","Top51-75",0,0],["IKS","IKS Health","Top51-75",0,0],
-  ["INOXINDIA","Inox India","Top51-75",0,0],["GROWW","Groww","Top51-75",0,0],
-  ["DCXINDIA","DCX Systems","Top51-75",0,0],
-  ["ATHERENERG","Ather Energy","Watch",0,0],["SHARDACROP","Sharda Cropchem","Watch",0,0],
-  ["SIGMAADV","Sigma Advanced Systems","Watch",0,0],["SHAKTIPUMP","Shakti Pumps","Watch",0,0],
-  ["OSWALPUMPS","Oswal Pumps","Watch",0,0],["PREMEXPLN","Premier Explosives","Watch",0,0],
-  ["TRAVELFOOD","Travel Food Services","Watch",0,0],["GMDCLTD","GMDC","Watch",0,0],
-  ["ETERNAL","Eternal (Zomato)","Watch",0,0],["TRIVENI","Triveni Engineering","Watch",0,0],
-  ["DEEPINDS","Deep Industries","Watch",0,0],["STLTECH","Sterlite Technologies","Watch",0,0],
-  ["PRECWIRE","Precision Wires","Watch",0,0],["PACEDIGITK","Pace Digitek","Watch",0,0],
-  ["ADFFOODS","ADF Foods","Watch",0,0],["QPOWER","Quality Power Electrical","Watch",0,0],
-  ["AEROFLEX","Aeroflex Industries","Watch",0,0],["SPICEJET","SpiceJet","Watch",0,0],
-  ["IDEA","Vodafone Idea","Watch",0,0],["HFCL","HFCL Ltd","Watch",0,0],
+  ["VBL","Varun Beverages","",0,0],["SHRIRAMFIN","Shriram Finance","",0,0],
+  ["MAXHEALTH","Max Healthcare","",0,0],["CGPOWER","CG Power & Industrial","",0,0],
+  ["MTARTECH","MTAR Technologies","",0,0],["CAMS","CAMS","",0,0],
+  ["BSE","BSE Ltd","",0,0],["LAURUSLABS","Laurus Labs","",0,0],
+  ["DATAPATTNS","Data Patterns","",0,0],["RAINBOW","Rainbow Children's Medicare","",0,0],
+  ["KFINTECH","KFin Technologies","",0,0],["THYROCARE","Thyrocare Technologies","",0,0],
+  ["BEL","Bharat Electronics","",0,0],["VINATIORGA","Vinati Organics","",0,0],
+  ["CENTUM","Centum Electronics","",0,0],
+  ["SRF","SRF Ltd","",0,0],["PARAS","Paras Defence","",0,0],
+  ["YATHARTH","Yatharth Hospital","",0,0],["AFFLE","Affle India","",0,0],
+  ["SONACOMS","Sona BLW Precision","",0,0],["UNIMECH","Unimech Aerospace","",0,0],
+  ["KAYNES","Kaynes Technology","",0,0],["IZMO","izmo Ltd","",0,0],
+  ["SYRMA","Syrma SGS Technology","",0,0],["ZENTEC","Zen Technologies","",0,0],
+  ["M&M","Mahindra & Mahindra","",0,0],["ZYDUSLIFE","Zydus Lifesciences","",0,0],
+  ["NETWEB","Netweb Technologies","",0,0],["SUZLON","Suzlon Energy","",0,0],
+  ["CYIENTDLM","Cyient DLM","",0,0],["SYNGENE","Syngene International","",0,0],
+  ["WAAREEENER","Waaree Energies","",0,0],["TARIL","Transformers & Rectifiers","",0,0],
+  ["UNOMINDA","UNO Minda","",0,0],["MARKSANS","Marksans Pharma","",0,0],
+  ["MOTHERSON","Samvardhana Motherson","",0,0],["CCL","CCL Products","",0,0],
+  ["CPPLUS","CP Plus (Aditya Infotech)","",0,0],["HBLENGINE","HBL Engineering","",0,0],
+  ["PRAJIND","Praj Industries","",0,0],["AARTIIND","Aarti Industries","",0,0],
+  ["WABAG","VA Tech Wabag","",0,0],["ZAGGLE","Zaggle Prepaid","",0,0],
+  ["GRAVITA","Gravita India","",0,0],["SAREGAMA","Saregama India","",0,0],
+  ["ASTRAMICRO","Astra Microwave","",0,0],["COFORGE","Coforge","",0,0],
+  ["PARAGMILK","Parag Milk Foods","",0,0],["BDL","Bharat Dynamics","",0,0],
+  ["APLAPOLLO","APL Apollo Tubes","",0,0],["STALLION","Stallion India Fluorochemicals","",0,0],
+  ["VISHNU","Vishnu Chemicals","",0,0],["HCLTECH","HCL Technologies","",0,0],
+  ["GENUSPOWER","Genus Power","",0,0],
+  ["GRSE","Garden Reach Shipbuilders","",0,0],["RAILTEL","RailTel","",0,0],
+  ["FIEMIND","Fiem Industries","",0,0],["RRKABEL","RR Kabel","",0,0],
+  ["FCL","Fineotex Chemical","",0,0],["BELRISE","Belrise Industries","",0,0],
+  ["AXISCADES","AXISCADES Technologies","",0,0],["VIMTALABS","Vimta Labs","",0,0],
+  ["LTFOODS","LT Foods","",0,0],["TEJASNET","Tejas Networks","",0,0],
+  ["MAZDOCK","Mazagon Dock","",0,0],["MCX","MCX India","",0,0],
+  ["E2E","E2E Networks","",0,0],["HONASA","Honasa Consumer","",0,0],
+  ["UNITDSPR","United Spirits","",0,0],["APOLLO","Apollo Micro Systems","",0,0],
+  ["KAJARIACER","Kajaria Ceramics","",0,0],["AZAD","Azad Engineering","",0,0],
+  ["POONAWALLA","Poonawalla Fincorp","",0,0],["IKS","IKS Health","",0,0],
+  ["INOXINDIA","Inox India","",0,0],["GROWW","Groww","",0,0],
+  ["DCXINDIA","DCX Systems","",0,0],
+  ["ATHERENERG","Ather Energy","",0,0],["SHARDACROP","Sharda Cropchem","",0,0],
+  ["SIGMAADV","Sigma Advanced Systems","",0,0],["SHAKTIPUMP","Shakti Pumps","",0,0],
+  ["OSWALPUMPS","Oswal Pumps","",0,0],["PREMEXPLN","Premier Explosives","",0,0],
+  ["TRAVELFOOD","Travel Food Services","",0,0],["GMDCLTD","GMDC","",0,0],
+  ["ETERNAL","Eternal (Zomato)","",0,0],["TRIVENI","Triveni Engineering","",0,0],
+  ["DEEPINDS","Deep Industries","",0,0],["STLTECH","Sterlite Technologies","",0,0],
+  ["PRECWIRE","Precision Wires","",0,0],["PACEDIGITK","Pace Digitek","",0,0],
+  ["ADFFOODS","ADF Foods","",0,0],["QPOWER","Quality Power Electrical","",0,0],
+  ["AEROFLEX","Aeroflex Industries","",0,0],["SPICEJET","SpiceJet","",0,0],
+  ["IDEA","Vodafone Idea","",0,0],["HFCL","HFCL Ltd","",0,0],
   // --- Added from Latest Holdings ---
-  ["ACUTAAS","Acutaas Chemicals","Top31-50",0,0],["AEQUS","Aequs Ltd","Top31-50",0,0],
-  ["AETHER","Aether Industries","Top31-50",0,0],["AIAENG","AIA Engineering","Top31-50",0,0],
-  ["ARROWGREEN","Arrow Greentech","Top51-75",0,0],["AVALON","Avalon Technologies","Top30",0,0],
-  ["EBGNG","GNG Electronics","Top51-75",0,0],["ESDS","ESDS Software Solution","Top31-50",0,0],
-  ["HEGAM","HEG Advanced Materials","Top51-75",0,0],["HSCL","Himadri Speciality Chemical","Top31-50",0,0],
-  ["IGIL","International Gemological Institute","Top31-50",0,0],["INDOMIM","Indo-MIM Ltd","Top31-50",0,0],
-  ["JYOTICNC","Jyoti CNC Automation","Top31-50",0,0],["KANOHAR","Kanohar Electricals","Top51-75",0,0],
-  ["KRN","KRN Heat Exchanger","Top31-50",0,0],["LALPATHLAB","Dr. Lal PathLabs","Top31-50",0,0],
-  ["LENSKART","Lenskart Solutions","Top51-75",0,0],["MACPOWER","Macpower CNC Machines","Top51-75",0,0],
-  ["MARINE","Marine Electricals (India)","Top51-75",0,0],["MILKYMIST","Milky Mist Dairy Food","Top51-75",0,0],
-  ["MOLBIO","Molbio Diagnostics","Top31-50",0,0],["NAM-INDIA","Nippon Life India AMC","Top31-50",0,0],
-  ["NEOGEN","Neogen Chemicals","Top31-50",0,0],["NSE","National Stock Exchange (NSE)","Top30",0,0],
-  ["PGIL","Pearl Global Industries","Top51-75",0,0],["RAYMOND","Raymond Ltd (Engineering)","Top51-75",0,0],
-  ["ROSSTECH","Rossell Techsys","Top31-50",0,0],["RPEL","Raghav Productivity Enhancers","Top51-75",0,0],
-  ["SAILIFE","Sai Life Sciences","Top31-50",0,0],["SANSERA","Sansera Engineering","Top31-50",0,0],
-  ["SBCL","Shivalik Bimetal Controls","Top31-50",0,0],["SEDEMAC","SEDEMAC Mechatronics","Top31-50",0,0],
-  ["SETL","Standard Glass Lining Technology","Top31-50",0,0],["SJS","SJS Enterprises","Top31-50",0,0],
-  ["SKYGOLD","Sky Gold Ltd","Top51-75",0,0],["STEELCAS","Steelcast Ltd","Top51-75",0,0],
-  ["SUDEEPPHRM","Sudeep Pharma","Top31-50",0,0],["SUPRIYA","Supriya Lifescience","Top31-50",0,0],
-  ["TANFACIND","Tanfac Industries","Top51-75",0,0],["TDPOWERSYS","TD Power Systems","Top31-50",0,0],
-  ["TEMPSENS","Tempsens Instruments","Top51-75",0,0],["TIPSMUSIC","Tips Music Ltd","Top31-50",0,0],
-  ["TRIVENIPT","Triveni Power Transmission","Top51-75",0,0],["VENUSPIPES","Venus Pipes & Tubes","Top31-50",0,0],
-  ["VIKRAMTH","Vikram Thermo (India)","Top51-75",0,0],["WELCORP","Welspun Corp","Top51-75",0,0]
+  ["ACUTAAS","Acutaas Chemicals","",0,0],["AEQUS","Aequs Ltd","",0,0],
+  ["AETHER","Aether Industries","",0,0],["AIAENG","AIA Engineering","",0,0],
+  ["ARROWGREEN","Arrow Greentech","",0,0],["AVALON","Avalon Technologies","",0,0],
+  ["EBGNG","GNG Electronics","",0,0],["ESDS","ESDS Software Solution","",0,0],
+  ["HEGAM","HEG Advanced Materials","",0,0],["HSCL","Himadri Speciality Chemical","",0,0],
+  ["IGIL","International Gemological Institute","",0,0],["INDOMIM","Indo-MIM Ltd","",0,0],
+  ["JYOTICNC","Jyoti CNC Automation","",0,0],["KANOHAR","Kanohar Electricals","",0,0],
+  ["KRN","KRN Heat Exchanger","",0,0],["LALPATHLAB","Dr. Lal PathLabs","",0,0],
+  ["LENSKART","Lenskart Solutions","",0,0],["MACPOWER","Macpower CNC Machines","",0,0],
+  ["MARINE","Marine Electricals (India)","",0,0],["MILKYMIST","Milky Mist Dairy Food","",0,0],
+  ["MOLBIO","Molbio Diagnostics","",0,0],["NAM-INDIA","Nippon Life India AMC","",0,0],
+  ["NEOGEN","Neogen Chemicals","",0,0],["NSE","National Stock Exchange (NSE)","",0,0],
+  ["PGIL","Pearl Global Industries","",0,0],["RAYMOND","Raymond Ltd (Engineering)","",0,0],
+  ["ROSSTECH","Rossell Techsys","",0,0],["RPEL","Raghav Productivity Enhancers","",0,0],
+  ["SAILIFE","Sai Life Sciences","",0,0],["SANSERA","Sansera Engineering","",0,0],
+  ["SBCL","Shivalik Bimetal Controls","",0,0],["SEDEMAC","SEDEMAC Mechatronics","",0,0],
+  ["SETL","Standard Glass Lining Technology","",0,0],["SJS","SJS Enterprises","",0,0],
+  ["SKYGOLD","Sky Gold Ltd","",0,0],["STEELCAS","Steelcast Ltd","",0,0],
+  ["SUDEEPPHRM","Sudeep Pharma","",0,0],["SUPRIYA","Supriya Lifescience","",0,0],
+  ["TANFACIND","Tanfac Industries","",0,0],["TDPOWERSYS","TD Power Systems","",0,0],
+  ["TEMPSENS","Tempsens Instruments","",0,0],["TIPSMUSIC","Tips Music Ltd","",0,0],
+  ["TRIVENIPT","Triveni Power Transmission","",0,0],["VENUSPIPES","Venus Pipes & Tubes","",0,0],
+  ["VIKRAMTH","Vikram Thermo (India)","",0,0],["WELCORP","Welspun Corp","",0,0]
 ,
-  ["BALAMINES","BALAMINES","Watch",0,0],["BBOX","BBOX","Watch",0,0],["BEML","BEML","Watch",0,0],["BHARATFORG","BHARATFORG","Watch",0,0],["COALINDIA","COALINDIA","Watch",0,0],["DEEPAKNTR","DEEPAKNTR","Watch",0,0],["DIACABS","DIACABS","Watch",0,0],["GOLDIAM","GOLDIAM","Watch",0,0],["GVT&D","GE Vernova T&D India","Watch",0,0],["ICIL","ICIL","Watch",0,0],["INDHOTEL","INDHOTEL","Watch",0,0],["INOXGREEN","INOXGREEN","Watch",0,0],["JPL","JPL","Watch",0,0],["KALYANKJIL","KALYANKJIL","Watch",0,0],["KMEW","KMEW","Watch",0,0],["KSHINTL","KSHINTL","Watch",0,0],["MANINDS","MANINDS","Watch",0,0],["MANORAMA","MANORAMA","Watch",0,0],["MEESHO","Meesho Ltd","Watch",0,0],["MIDWESTLTD","MIDWESTLTD","Watch",0,0],["NYKAA","NYKAA","Watch",0,0],["PDSL","PDS Ltd","Watch",0,0],["PREMIERENE","PREMIERENE","Watch",0,0],["PRICOLLTD","PRICOLLTD","Watch",0,0],["RATNAVEER","RATNAVEER","Watch",0,0],["SCHAEFFLER","SCHAEFFLER","Watch",0,0],["SHADOWFAX","Shadowfax Technologies","Watch",0,0],["SHAILY","SHAILY","Watch",0,0],["SHILPAMED","SHILPAMED","Watch",0,0],["SSWL","SSWL","Watch",0,0],["TENNIND","TENNIND","Watch",0,0],["TIMETECHNO","TIMETECHNO","Watch",0,0],["TONBO","TONBO","Watch",0,0],["URBANCO","Urban Company","Watch",0,0],["WELSPUNLIV","WELSPUNLIV","Watch",0,0],["AARTIPHARM","Aarti Pharmalabs","Watch",0,0],["HAL","Hindustan Aeronautics","Watch",0,0],["IDEAFORGE","ideaForge Technology","Watch",0,0],["MINDACORP","Minda Corporation","Watch",0,0],["IXIGO","Le Travenues Technology (ixigo)","Watch",0,0],["SYMBIOTEC","Symbiotec Pharmalab","Watch",0,0],["RKFORGE","Ramkrishna Forgings","Watch",0,0],["PVRINOX","PVR INOX Ltd","Watch",0,0],["FREDUN","Fredun Pharmaceuticals","Watch",0,0],["ABDL","Allied Blenders & Distillers","Watch",0,0],["SWIGGY","Swiggy Ltd","Watch",0,0]
+  ["BALAMINES","BALAMINES","",0,0],["BBOX","BBOX","",0,0],["BEML","BEML","",0,0],["BHARATFORG","BHARATFORG","",0,0],["COALINDIA","COALINDIA","",0,0],["DEEPAKNTR","DEEPAKNTR","",0,0],["DIACABS","DIACABS","",0,0],["GOLDIAM","GOLDIAM","",0,0],["GVT&D","GE Vernova T&D India","",0,0],["ICIL","ICIL","",0,0],["INDHOTEL","INDHOTEL","",0,0],["INOXGREEN","INOXGREEN","",0,0],["JPL","JPL","",0,0],["KALYANKJIL","KALYANKJIL","",0,0],["KMEW","KMEW","",0,0],["KSHINTL","KSHINTL","",0,0],["MANINDS","MANINDS","",0,0],["MANORAMA","MANORAMA","",0,0],["MEESHO","Meesho Ltd","",0,0],["MIDWESTLTD","MIDWESTLTD","",0,0],["NYKAA","NYKAA","",0,0],["PDSL","PDS Ltd","",0,0],["PREMIERENE","PREMIERENE","",0,0],["PRICOLLTD","PRICOLLTD","",0,0],["RATNAVEER","RATNAVEER","",0,0],["SCHAEFFLER","SCHAEFFLER","",0,0],["SHADOWFAX","Shadowfax Technologies","",0,0],["SHAILY","SHAILY","",0,0],["SHILPAMED","SHILPAMED","",0,0],["SSWL","SSWL","",0,0],["TENNIND","TENNIND","",0,0],["TIMETECHNO","TIMETECHNO","",0,0],["TONBO","TONBO","",0,0],["URBANCO","Urban Company","",0,0],["WELSPUNLIV","WELSPUNLIV","",0,0],["AARTIPHARM","Aarti Pharmalabs","",0,0],["HAL","Hindustan Aeronautics","",0,0],["IDEAFORGE","ideaForge Technology","",0,0],["MINDACORP","Minda Corporation","",0,0],["IXIGO","Le Travenues Technology (ixigo)","",0,0],["SYMBIOTEC","Symbiotec Pharmalab","",0,0],["RKFORGE","Ramkrishna Forgings","",0,0],["PVRINOX","PVR INOX Ltd","",0,0],["FREDUN","Fredun Pharmaceuticals","",0,0],["ABDL","Allied Blenders & Distillers","",0,0],["SWIGGY","Swiggy Ltd","",0,0]
 ];
 const CORE_COMPOUNDERS_SET = new Set([
   'APLAPOLLO', 'BSE', 'CAMS', 'COFORGE', 'INDHOTEL', 'KALYANKJIL',
@@ -594,6 +594,17 @@ function init() {
       document.querySelectorAll('.chip[data-garp-filter]').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       currentGarpFilter = chip.dataset.garpFilter || 'all';
+      renderContent();
+    });
+  });
+
+  document.querySelectorAll('.chip[data-sort-chip]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const nextSort = chip.dataset.sortChip || 'garp-desc';
+      currentSort = nextSort;
+      const sel = $('#sort-select');
+      if (sel) sel.value = nextSort;
+      document.querySelectorAll('.chip[data-sort-chip]').forEach(c => c.classList.toggle('active', c === chip));
       renderContent();
     });
   });
@@ -4546,6 +4557,10 @@ function renderContent() {
       const sc = scObj && scObj.score != null ? Number(scObj.score) : null;
       if (currentGarpFilter === 'gt70') return sc != null && sc > 70;
       if (currentGarpFilter === 'lt70') return sc != null && sc < 70;
+      if (currentGarpFilter === 'weak-cash') {
+        const f = getCachedFundamentals(clean);
+        return f && f.cfo_to_ebitda != null && f.cfo_to_ebitda < 0.50;
+      }
       if (currentGarpFilter === 'today-buy' || currentGarpFilter === 'today-sell') {
         const { urgentBuyItems, urgentSellItems } = buildUrgentBuySellLists(scoresMap);
         const targetList = currentGarpFilter === 'today-buy' ? urgentBuyItems : urgentSellItems;
@@ -4582,6 +4597,11 @@ function renderContent() {
         const sig = getActionSignal(s, savedScoresMap);
         return sig && sig.type === 'exit';
       });
+    } else if (currentTrend === 'today-buy' || currentTrend === 'today-sell') {
+      const { urgentBuyItems, urgentSellItems } = buildUrgentBuySellLists();
+      const targetList = currentTrend === 'today-buy' ? urgentBuyItems : urgentSellItems;
+      const allowedSet = new Set(targetList.map(it => getCleanTicker(it.ticker || '').toUpperCase()));
+      filtered = filtered.filter(s => allowedSet.has(getCleanTicker(s.ticker || '').toUpperCase()));
     } else {
       filtered = filtered.filter(s => classifyTrend(s.quote) === currentTrend);
     }
@@ -4613,6 +4633,8 @@ function renderContent() {
         'fresh': 'Fresh News',
         'actionable-buys': '💎 Buys',
         'actionable-exits': '✂️ Trim/Exits',
+        'today-buy': "🟢 Today's Buy",
+        'today-sell': "🚨 Today's Sell",
         'uptrend': '🚀 Uptrend',
         'dip-buy': '🎯 Dip-Buy',
         'below-200': '⚠️ <200D'
@@ -4622,7 +4644,8 @@ function renderContent() {
         currentSentiment !== 'all' ? `Tone: ${currentSentiment}` : null,
         labels[currentTrend],
         currentTodayCategory === 'today-buy' ? "Today's Buy" : (currentTodayCategory === 'today-sell' ? "Today's Sell" : null),
-        currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'today-buy' ? "Today's Buy" : (currentGarpFilter === 'today-sell' ? "Today's Sell" : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null)))),
+        currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'weak-cash' ? '⚠️ Weak Cash' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null))),
+        (currentSort === 'peg-asc' || currentSort === 'peg-desc') ? `Sort: ${currentSort === 'peg-asc' ? 'PEG ↑' : 'PEG ↓'}` : null,
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 
@@ -4656,6 +4679,7 @@ function renderContent() {
     }
   }
   
+  document.querySelectorAll('.chip[data-sort-chip]').forEach(c => c.classList.toggle('active', c.dataset.sortChip === currentSort));
   const sortedFiltered = applySorting(filtered, currentSort);
   contentEl.innerHTML = `<div class="section">${sortedFiltered.map(renderEntry).join('')}</div>`;
   requestAnimationFrame(() => {
