@@ -3460,7 +3460,14 @@ function renderMaintainedMarketOpenStrip(linesObj) {
   const el = document.getElementById('mc-market-open-summary');
   if (!el || !linesObj || (!linesObj.line1 && !linesObj.line2)) return;
   el.style.display = 'block';
-  el.innerHTML = `<span class="mc-open-tag">Moneycontrol Open Watch</span><div>${escapeHtml(linesObj.line1)}</div><div style="margin-top:3px;"><strong>${escapeHtml(linesObj.line2)}</strong></div>`;
+  el.innerHTML = `<button type="button" class="section-close-btn" id="mc-open-close-btn" aria-label="Close Moneycontrol Open Watch" title="Close">✕</button><span class="mc-open-tag">Moneycontrol Open Watch</span><div>${escapeHtml(linesObj.line1)}</div><div style="margin-top:3px;"><strong>${escapeHtml(linesObj.line2)}</strong></div>`;
+  const closeBtn = document.getElementById('mc-open-close-btn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      el.style.display = 'none';
+    });
+  }
 }
 
 async function pullDailyGlobalCuesOnce() {
@@ -3566,6 +3573,7 @@ function renderGlobalCues(cues, container) {
   container.style.display = 'block';
   container.innerHTML = `
   <div class="global-cues-card">
+    <button type="button" class="section-close-btn" id="global-cues-close-btn" aria-label="Close Global Cues" title="Close">✕</button>
     <div class="gc-header">🌐 OVERNIGHT GLOBAL CUES & SECTOR SPILLOVER</div>
     <div class="gc-section">
       <div class="gc-bullet">• <span class="gc-label">Global Headlines:</span> ${escapeHtml(cues.global_headlines[0] || '')}</div>
@@ -3581,6 +3589,15 @@ function renderGlobalCues(cues, container) {
        <div><span class="gc-label">🇨🇳 China:</span> ${escapeHtml(cues.china_market)}</div>
     </div>
   </div>`;
+  const closeBtn = container.querySelector('#global-cues-close-btn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      container.style.display = 'none';
+      const btn = $('#global-cues-btn');
+      if (btn) btn.textContent = '🌐 Global Cues';
+    });
+  }
 }
 
 const FUND_CACHE_VERSION = 3; // Bump to auto-invalidate stale PE/fundamental caches

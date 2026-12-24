@@ -470,8 +470,9 @@
   /* ---------- AI GLOBAL CUES CARD ---------- */
   #global-cues-container { margin: 10px 0; }
   .mc-open-strip {
+    position: relative;
     margin: 0 0 10px;
-    padding: 10px 14px;
+    padding: 10px 42px 10px 14px;
     border-radius: var(--radius-md);
     background: var(--surface);
     border: 1px solid var(--border-strong);
@@ -495,10 +496,11 @@
     margin-right: 6px;
   }
   .global-cues-card {
+    position: relative;
     background: var(--cues-bg);
     border: 1px solid var(--indigo-border);
     border-radius: var(--radius-md);
-    padding: 16px 18px;
+    padding: 16px 46px 16px 18px;
     font-size: 13px;
     color: var(--ink);
     box-shadow: var(--shadow-sm);
@@ -509,7 +511,34 @@
     letter-spacing: 0.7px;
     margin-bottom: 10px;
     color: var(--indigo);
+    padding-right: 28px;
   }
+
+  .section-close-btn {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-soft);
+    color: var(--ink-soft);
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .section-close-btn:hover {
+    background: var(--rose-bg);
+    border-color: var(--rose-border);
+    color: var(--rose);
+  }
+
   .gc-section { margin-bottom: 8px; }
   .gc-bullet { margin-bottom: 4px; line-height: 1.45; }
   .gc-label { font-weight: 700; }
