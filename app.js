@@ -77,10 +77,7 @@ const DEFAULT_STOCKS = [
   ["BALAMINES","BALAMINES","",0,0],["BBOX","BBOX","",0,0],["BEML","BEML","",0,0],["BHARATFORG","BHARATFORG","",0,0],["COALINDIA","COALINDIA","",0,0],["DEEPAKNTR","DEEPAKNTR","",0,0],["DIACABS","DIACABS","",0,0],["GOLDIAM","GOLDIAM","",0,0],["GVT&D","GE Vernova T&D India","",0,0],["ICIL","ICIL","",0,0],["INDHOTEL","INDHOTEL","",0,0],["INOXGREEN","INOXGREEN","",0,0],["JPL","JPL","",0,0],["KALYANKJIL","KALYANKJIL","",0,0],["KMEW","KMEW","",0,0],["KSHINTL","KSHINTL","",0,0],["MANINDS","MANINDS","",0,0],["MANORAMA","MANORAMA","",0,0],["MEESHO","Meesho Ltd","",0,0],["MIDWESTLTD","MIDWESTLTD","",0,0],["NYKAA","NYKAA","",0,0],["PDSL","PDS Ltd","",0,0],["PREMIERENE","PREMIERENE","",0,0],["PRICOLLTD","PRICOLLTD","",0,0],["RATNAVEER","RATNAVEER","",0,0],["SCHAEFFLER","SCHAEFFLER","",0,0],["SHADOWFAX","Shadowfax Technologies","",0,0],["SHAILY","SHAILY","",0,0],["SHILPAMED","SHILPAMED","",0,0],["SSWL","SSWL","",0,0],["TENNIND","TENNIND","",0,0],["TIMETECHNO","TIMETECHNO","",0,0],["TONBO","TONBO","",0,0],["URBANCO","Urban Company","",0,0],["WELSPUNLIV","WELSPUNLIV","",0,0],["AARTIPHARM","Aarti Pharmalabs","",0,0],["HAL","Hindustan Aeronautics","",0,0],["IDEAFORGE","ideaForge Technology","",0,0],["MINDACORP","Minda Corporation","",0,0],["IXIGO","Le Travenues Technology (ixigo)","",0,0],["SYMBIOTEC","Symbiotec Pharmalab","",0,0],["RKFORGE","Ramkrishna Forgings","",0,0],["PVRINOX","PVR INOX Ltd","",0,0],["FREDUN","Fredun Pharmaceuticals","",0,0],["ABDL","Allied Blenders & Distillers","",0,0],["SWIGGY","Swiggy Ltd","",0,0]
 ];
 const CORE_COMPOUNDERS_SET = new Set([
-  'APLAPOLLO', 'BSE', 'CAMS', 'COFORGE', 'INDHOTEL', 'KALYANKJIL',
-  'LALPATHLAB', 'MAXHEALTH', 'MCX', 'NAM-INDIA', 'RAINBOW', 'SCHAEFFLER',
-  'SHAILY', 'SONACOMS', 'SRF', 'SUPRIYA', 'THYROCARE', 'TIPSMUSIC',
-  'UNOMINDA', 'YATHARTH', 'ZYDUSLIFE', 'COALINDIA'
+  'ACUTAAS', 'AIAENG', 'APLAPOLLO', 'AVALON', 'BSE', 'CAMS', 'CGPOWER', 'COALINDIA', 'COFORGE', 'DATAPATTNS', 'FIEMIND', 'GOLDIAM', 'GRAVITA', 'IGIL', 'INDHOTEL', 'INDOMIM', 'INOXINDIA', 'JYOTICNC', 'KALYANKJIL', 'LALPATHLAB', 'MACPOWER', 'MANORAMA', 'MAXHEALTH', 'MCX', 'NAM-INDIA', 'NSE', 'PRECWIRE', 'RAINBOW', 'RRKABEL', 'SBCL', 'SCHAEFFLER', 'SHAILY', 'SJS', 'SKYGOLD', 'SONACOMS', 'SRF', 'SUDEEPPHRM', 'SUPRIYA', 'TANFACIND', 'TDPOWERSYS', 'THYROCARE', 'TIPSMUSIC', 'UNOMINDA', 'VENUSPIPES', 'WABAG', 'WELCORP', 'YATHARTH', 'ZYDUSLIFE'
 ]);
 const TIER_COLORS = {
   "Compounders": "#0F766E",
@@ -126,7 +123,7 @@ const SECTOR_COLORS = {
 };
 
 const SECTOR_MAP = {
-  "ACUTAAS": "Specialty & Fluorine Chemicals",
+  "ACUTAAS": "Pharma APIs, CDMO & Formulations",
   "ADFFOODS": "Specialty Fats, Coffee & Packaged Foods",
   "AEQUS": "Aerospace Engineering",
   "AEROFLEX": "AI Hardware, Cloud Compute & Data Centers",
@@ -134,13 +131,13 @@ const SECTOR_MAP = {
   "AFFLE": "Digital Media & Music IP",
   "AIAENG": "Precision CNC & Industrial Machinery",
   "APLAPOLLO": "Industrial Pipes & Metal Tubes",
-  "APOLLO": "Defense & Naval Shipbuilding",
-  "ARROWGREEN": "Specialty & Fluorine Chemicals",
+  "APOLLO": "Auto Components & EV",
+  "ARROWGREEN": "HVAC, Cooling & Industrial Packaging",
   "ASTRAMICRO": "Defense & Naval Shipbuilding",
   "ATHERENERG": "Auto Components & EV",
   "AVALON": "EMS (Electronic Manufacturing Services)",
-  "AXISCADES": "Defense & Naval Shipbuilding",
-  "AZAD": "Precision CNC & Industrial Machinery",
+  "AXISCADES": "Aerospace Engineering",
+  "AZAD": "Other",
   "BALAMINES": "Specialty & Fluorine Chemicals",
   "BBOX": "AI Hardware, Cloud Compute & Data Centers",
   "BEL": "Defense & Naval Shipbuilding",
@@ -152,7 +149,7 @@ const SECTOR_MAP = {
   "CALSREF": "Refining & Petrochemicals",
   "CAMS": "Financial Market Infrastructure & FinTech",
   "CCL": "Specialty Fats, Coffee & Packaged Foods",
-  "CENTUM": "Defense & Naval Shipbuilding",
+  "CENTUM": "EMS (Electronic Manufacturing Services)",
   "CGPOWER": "Power Grid, Transformers & Clean Energy",
   "COALINDIA": "Mining, Minerals & Quartz",
   "CPPLUS": "Home Services & Consumer Tech",
@@ -164,7 +161,7 @@ const SECTOR_MAP = {
   "DHOOTTRANS": "Auto Components & EV",
   "DIACABS": "Power Grid, Transformers & Clean Energy",
   "E2E": "AI Hardware, Cloud Compute & Data Centers",
-  "EBGNG": "AI Hardware, Cloud Compute & Data Centers",
+  "EBGNG": "EMS (Electronic Manufacturing Services)",
   "ELGIEQUIP": "Precision CNC & Industrial Machinery",
   "ESDS": "AI Hardware, Cloud Compute & Data Centers",
   "FCL": "Specialty & Fluorine Chemicals",
@@ -186,11 +183,11 @@ const SECTOR_MAP = {
   "INDOMIM": "Precision CNC & Industrial Machinery",
   "INOXGREEN": "Power Grid, Transformers & Clean Energy",
   "INOXINDIA": "Power Grid, Transformers & Clean Energy",
-  "IZMO": "AI Hardware, Cloud Compute & Data Centers",
+  "IZMO": "Auto Components & EV",
   "JPL": "Telecom & Optical Fibre",
   "JYOTICNC": "Precision CNC & Industrial Machinery",
   "KALYANKJIL": "Gems & Jewellery",
-  "KANOHAR": "Power Grid, Transformers & Clean Energy",
+  "KANOHAR": "Other",
   "KAYNES": "EMS (Electronic Manufacturing Services)",
   "KMEW": "Port Dredging & Marine Vessels",
   "KRN": "HVAC, Cooling & Industrial Packaging",
@@ -202,19 +199,19 @@ const SECTOR_MAP = {
   "MACPOWER": "Precision CNC & Industrial Machinery",
   "MANINDS": "Industrial Pipes & Metal Tubes",
   "MANORAMA": "Specialty Fats, Coffee & Packaged Foods",
-  "MARINE": "Power Grid, Transformers & Clean Energy",
+  "MARINE": "Defense & Naval Shipbuilding",
   "MARKSANS": "Pharma APIs, CDMO & Formulations",
   "MAXHEALTH": "Hospitals & Diagnostic Services",
   "MCX": "Financial Market Infrastructure & FinTech",
   "MIDWESTLTD": "Mining, Minerals & Quartz",
   "MILKYMIST": "Specialty Fats, Coffee & Packaged Foods",
   "MOLBIO": "Medical Devices & Drug Delivery Polymers",
-  "MTARTECH": "Defense & Naval Shipbuilding",
+  "MTARTECH": "Other",
   "NAM-INDIA": "Financial Market Infrastructure & FinTech",
   "NEOGEN": "Specialty & Fluorine Chemicals",
   "NETWEB": "AI Hardware, Cloud Compute & Data Centers",
   "NITTAGELA": "Specialty & Fluorine Chemicals",
-  "NSE": "Financial Market Infrastructure & FinTech",
+  "NSE": "Other",
   "NYKAA": "Beauty, Eyewear & Fashion Retail",
   "OSWALPUMPS": "Power Grid, Transformers & Clean Energy",
   "PACEDIGITK": "Telecom & Optical Fibre",
@@ -226,14 +223,14 @@ const SECTOR_MAP = {
   "PRICOLLTD": "Auto Components & EV",
   "QPOWER": "Power Grid, Transformers & Clean Energy",
   "RAINBOW": "Hospitals & Diagnostic Services",
-  "RATNAVEER": "Precision CNC & Industrial Machinery",
+  "RATNAVEER": "Other",
   "RAYMOND": "Defense & Naval Shipbuilding",
   "ROSSTECH": "Aerospace Engineering",
   "RPEL": "Commodity Recycling & Consumables",
   "RRKABEL": "Power Grid, Transformers & Clean Energy",
   "SAILIFE": "Pharma APIs, CDMO & Formulations",
-  "SANSERA": "Auto Components & EV",
-  "SBCL": "Auto Components & EV",
+  "SANSERA": "Aerospace Engineering",
+  "SBCL": "Other",
   "SCHAEFFLER": "Auto Components & EV",
   "SEDEMAC": "Auto Components & EV",
   "SETL": "Power Grid, Transformers & Clean Energy",
@@ -258,19 +255,19 @@ const SECTOR_MAP = {
   "TANFACIND": "Specialty & Fluorine Chemicals",
   "TARIL": "Power Grid, Transformers & Clean Energy",
   "TDPOWERSYS": "Power Grid, Transformers & Clean Energy",
-  "TEMPSENS": "Power Grid, Transformers & Clean Energy",
+  "TEMPSENS": "Other",
   "TENNIND": "Auto Components & EV",
   "THYROCARE": "Hospitals & Diagnostic Services",
   "TIMETECHNO": "HVAC, Cooling & Industrial Packaging",
   "TIPSMUSIC": "Digital Media & Music IP",
   "TONBO": "Defense & Naval Shipbuilding",
   "TRIVENIPT": "Precision CNC & Industrial Machinery",
-  "UNIMECH": "Defense & Naval Shipbuilding",
+  "UNIMECH": "Aerospace Engineering",
   "UNOMINDA": "Auto Components & EV",
   "URBANCO": "Home Services & Consumer Tech",
   "VBL": "Specialty Fats, Coffee & Packaged Foods",
   "VENUSPIPES": "Industrial Pipes & Metal Tubes",
-  "VIKRAMTH": "Pharma APIs, CDMO & Formulations",
+  "VIKRAMTH": "Power Grid, Transformers & Clean Energy",
   "VIMTALABS": "Hospitals & Diagnostic Services",
   "VISHNU": "Specialty & Fluorine Chemicals",
   "WAAREEENER": "Power Grid, Transformers & Clean Energy",
@@ -297,10 +294,11 @@ const SECTOR_MAP = {
   "RKFORGE": "Auto Components & EV",
   "PVRINOX": "Hospitality & Resorts",
   "HONASA": "Beauty, Eyewear & Fashion Retail",
-  "FREDUN": "Pharma APIs, CDMO & Formulations",
+  "FREDUN": "Other",
   "SHARDACROP": "Agriculture",
   "ABDL": "Alcohol and Beverages",
-  "SWIGGY": "Home Services & Consumer Tech"
+  "SWIGGY": "Home Services & Consumer Tech",
+  "MIDWESTLTD-BE": "Mining, Minerals & Quartz"
 };
 
 const HIGH_TAILWIND_SECTORS = new Set([
@@ -1364,32 +1362,59 @@ function renderPortfolioAnalytics() {
       calcGroup(otherList, "OtherSectors", `Cyclical / Other (${otherList.length})`, "#94A3B8")
     ].filter(s => s.val > 0 || s.count > 0);
 
-  } else if (currentAnalyticsMode === 'tier') {
-    const tierMap = {
-      "Compounders": { name: "Compounders", val: 0, inv: 0, count: 0, color: TIER_COLORS["Compounders"], items: [] },
-      "Top30":       { name: "Accumulate",  val: 0, inv: 0, count: 0, color: TIER_COLORS["Top30"], items: [] },
-      "Top31-50":    { name: "Hold",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Top31-50"], items: [] },
-      "Top51-75":    { name: "Trim",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Top51-75"], items: [] },
-      "Watch":       { name: "Exit",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Watch"], items: [] },
+  } else if (currentAnalyticsMode === 'quality') {
+    const qualityMap = {
+      "HighQuality":     { name: "High Quality (≥80)",    val: 0, inv: 0, count: 0, color: "#059669", items: [] },
+      "SolidQuality":    { name: "Solid Quality (65–79)", val: 0, inv: 0, count: 0, color: "#0F766E", items: [] },
+      "ModerateQuality": { name: "Moderate (50–64)",      val: 0, inv: 0, count: 0, color: "#D97706", items: [] },
+      "LowQuality":      { name: "Weak / Review (<50)",   val: 0, inv: 0, count: 0, color: "#E11D48", items: [] },
+      "Unrated":         { name: "Not Audited",           val: 0, inv: 0, count: 0, color: "#64748B", items: [] }
     };
 
     enriched.forEach(item => {
-      const t = tierMap[item.tier] ? item.tier : 'Watch';
+      const cleanT = getCleanTicker(item.ticker).toUpperCase();
+      const scObj = savedScores[item.ticker] || savedScores[cleanT] || null;
+      const garp = (scObj && scObj.score != null && !Number.isNaN(Number(scObj.score))) ? Number(scObj.score) : null;
+      let fund = null;
+      try {
+        const rawF = localStorage.getItem(`ml_fund_${cleanT}`) || localStorage.getItem(`ml_fund_${item.ticker}`);
+        if (rawF) fund = JSON.parse(rawF).fundamentals;
+      } catch (e) {}
+
+      const rocePct = fund && fund.roce != null ? Number(fund.roce) * 100
+        : (fund && fund.return_on_equity != null ? Number(fund.return_on_equity) * 100 : null);
+      const cfo = fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null;
+      const isCore = CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(item.ticker);
+
+      let qKey = "Unrated";
+      if (garp != null) {
+        if (garp >= 80 || (isCore && garp >= 75 && (cfo == null || cfo >= 0.65))) qKey = "HighQuality";
+        else if (garp >= 65) qKey = "SolidQuality";
+        else if (garp >= 50) qKey = "ModerateQuality";
+        else qKey = "LowQuality";
+      } else if (rocePct != null) {
+        if (rocePct >= 20 && (cfo == null || cfo >= 0.65)) qKey = "HighQuality";
+        else if (rocePct >= 15) qKey = "SolidQuality";
+        else if (rocePct >= 10) qKey = "ModerateQuality";
+        else qKey = "LowQuality";
+      }
+
       const weightVal = totalCurrentVal > 0 ? (item.currentVal || item.invested) : item.invested;
-      tierMap[t].val += weightVal;
-      tierMap[t].inv += item.invested;
-      tierMap[t].count += 1;
-      tierMap[t].items.push(item);
+      qualityMap[qKey].val += weightVal;
+      qualityMap[qKey].inv += item.invested;
+      qualityMap[qKey].count += 1;
+      qualityMap[qKey].items.push(item);
     });
 
-    slices = Object.keys(tierMap).map(k => {
-      const pnl = tierMap[k].val - tierMap[k].inv;
-      const pnlPct = tierMap[k].inv > 0 ? (pnl / tierMap[k].inv) * 100 : 0;
+    slices = Object.keys(qualityMap).map(k => {
+      const q = qualityMap[k];
+      const pnl = q.val - q.inv;
+      const pnlPct = q.inv > 0 ? (pnl / q.inv) * 100 : 0;
       const pnlContribution = totalPnL !== 0 ? (pnl / totalPnL) * 100 : 0;
       return {
-        key: k, name: tierMap[k].name, val: tierMap[k].val, inv: tierMap[k].inv,
-        pnl, pnlPct, pnlContribution, count: tierMap[k].count,
-        pct: (tierMap[k].val / denominator) * 100, color: tierMap[k].color, items: tierMap[k].items
+        key: k, name: q.name, val: q.val, inv: q.inv,
+        pnl, pnlPct, pnlContribution, count: q.count,
+        pct: (q.val / denominator) * 100, color: q.color, items: q.items
       };
     }).filter(s => s.val > 0 || s.count > 0);
 
@@ -1762,7 +1787,7 @@ function renderPortfolioAnalytics() {
       <div class="analytics-toggle-group">
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'mcap' ? 'active' : ''}" id="btn-chart-mcap">Market Cap</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'hightailwind' ? 'active' : ''}" id="btn-chart-hightailwind">High Tailwind</button>
-        <button class="chart-toggle-btn ${currentAnalyticsMode === 'tier' ? 'active' : ''}" id="btn-chart-tier">By Tier</button>
+        <button class="chart-toggle-btn ${currentAnalyticsMode === 'quality' ? 'active' : ''}" id="btn-chart-quality">By Quality</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'sector' ? 'active' : ''}" id="btn-chart-sector">By Sector</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top50' ? 'active' : ''}" id="btn-chart-top50">Top 50</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top20gainers' ? 'active' : ''}" id="btn-chart-top20gainers">Top 20 Gainers</button>
@@ -1827,7 +1852,7 @@ function renderPortfolioAnalytics() {
     });
   };
   bindMode('btn-chart-hightailwind', 'hightailwind');
-  bindMode('btn-chart-tier', 'tier');
+  bindMode('btn-chart-quality', 'quality');
   bindMode('btn-chart-sector', 'sector');
   bindMode('btn-chart-top50', 'top50');
   bindMode('btn-chart-top20gainers', 'top20gainers');
@@ -6565,7 +6590,48 @@ function isStockCoreCompounder(ticker, fund = null, garpScore = null) {
   return false;
 }
 
-function getStockStyleBadgeHtml(isCore) {
+// Exact mapping from Portfolio_GARP_Audit_Dashboard_v14.html (133 holdings)
+// Bucket B = Hold, bifurcated into B1 (Potential Compounder) & B2 (Cyclical / Tactical)
+const V14_BUCKET_MAP = {
+  AARTIPHARM: 'B1', ACUTAAS: 'A', ADFFOODS: 'B2', AEQUS: 'B2', AEROFLEX: 'B1',
+  AETHER: 'B1', AIAENG: 'A', APLAPOLLO: 'A', APOLLO: 'B2', ARROWGREEN: 'B2',
+  ASTRAMICRO: 'B1', ATHERENERG: 'B2', AVALON: 'A', AXISCADES: 'C', AZAD: 'B1',
+  BALAMINES: 'C', BBOX: 'B2', BELRISE: 'B2', BEML: 'B2', BHARATFORG: 'B2',
+  BSE: 'A', CAMS: 'A', CENTUM: 'B1', CGPOWER: 'A', CPPLUS: 'B1',
+  CYIENTDLM: 'B1', DATAPATTNS: 'A', DEEPAKNTR: 'C', DEEPINDS: 'B2', E2E: 'B1',
+  EBGNG: 'B2', ESDS: 'B1', ETERNAL: 'B1', FCL: 'B1', FIEMIND: 'A',
+  FREDUN: 'B1', GENUSPOWER: 'B2', GOLDIAM: 'A', GRAVITA: 'A', GROWW: 'B1',
+  GRSE: 'B2', HBLENGINE: 'B2', HEGAM: 'B2', HFCL: 'B2', HONASA: 'B1',
+  HSCL: 'B2', ICIL: 'B2', IDEA: 'C', IGIL: 'A', INDHOTEL: 'B2',
+  INDOMIM: 'A', INOXGREEN: 'B2', INOXINDIA: 'A', IXIGO: 'B1', IZMO: 'B2',
+  JYOTICNC: 'A', KALYANKJIL: 'B1', KANOHAR: 'B1', KAYNES: 'B1', KMEW: 'B2',
+  KRN: 'B1', KSHINTL: 'B2', LALPATHLAB: 'A', LAURUSLABS: 'B1', LENSKART: 'B1',
+  MACPOWER: 'A', MANINDS: 'B2', MANORAMA: 'A', MARINE: 'C', MARKSANS: 'B1',
+  MAXHEALTH: 'A', MCX: 'A', MIDWESTLTD: 'B2', MOLBIO: 'B1', MTARTECH: 'B1',
+  'NAM-INDIA': 'A', NEOGEN: 'B1', NETWEB: 'B1', NSE: 'A', PARAGMILK: 'B2',
+  PARAS: 'B1', PGIL: 'B2', PRECWIRE: 'A', PREMIERENE: 'B2', PRICOLLTD: 'B1',
+  QPOWER: 'B1', RAINBOW: 'B1', RATNAVEER: 'B2', ROSSTECH: 'B1', RPEL: 'B1',
+  RRKABEL: 'A', SAILIFE: 'B1', SANSERA: 'B1', SBCL: 'A', SCHAEFFLER: 'A',
+  SEDEMAC: 'B1', SETL: 'B1', SHADOWFAX: 'B2', SHAILY: 'A', SHARDACROP: 'B2',
+  SHILPAMED: 'B1', SHRIRAMFIN: 'B2', SIGMAADV: 'B1', SJS: 'A', SKYGOLD: 'A',
+  SONACOMS: 'A', SRF: 'A', SSWL: 'B2', STEELCAS: 'C', STLTECH: 'B2',
+  SUDEEPPHRM: 'A', SUPRIYA: 'A', SYRMA: 'B1', TANFACIND: 'A', TARIL: 'B1',
+  TDPOWERSYS: 'A', TEMPSENS: 'B1', TENNIND: 'B2', THYROCARE: 'A', TIMETECHNO: 'C',
+  TIPSMUSIC: 'A', TONBO: 'B1', TRIVENIPT: 'C', UNIMECH: 'B1', UNOMINDA: 'A',
+  VENUSPIPES: 'A', VIKRAMTH: 'C', VISHNU: 'B1', WABAG: 'A', WELCORP: 'A',
+  YATHARTH: 'B1', ZENTEC: 'B1', ZYDUSLIFE: 'A'
+};
+
+function getV14Bucket(ticker) {
+  const cleanT = getCleanTicker(ticker || '').toUpperCase();
+  return V14_BUCKET_MAP[cleanT] || null;
+}
+function getStockStyleBadgeHtml(isCore, ticker = '') {
+  const b = ticker ? getV14Bucket(ticker) : null;
+  if (b === 'A')  return `<span class="sb-style-badge sb-badge-core">👑 Core Compounder</span>`;
+  if (b === 'B1') return `<span class="sb-style-badge" style="background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);">🌱 Hold · Potential</span>`;
+  if (b === 'B2') return `<span class="sb-style-badge sb-badge-cyclical">⚡ Hold · Cyclical</span>`;
+  if (b === 'C')  return `<span class="sb-style-badge" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);">✂️ Exit</span>`;
   return isCore
     ? `<span class="sb-style-badge sb-badge-core">👑 Core Compounder</span>`
     : `<span class="sb-style-badge sb-badge-cyclical">⚡ Cyclical Stock</span>`;
@@ -7378,8 +7444,13 @@ function renderSupabaseLabView(selectedTicker) {
   const accelCount = rawAllSnaps.filter(s => s.isAccelerating).length;
 
   const allSnaps = rawAllSnaps.filter(s => {
-    if (currentSbStyleFilter === 'core' && !s.isCore) return false;
-    if (currentSbStyleFilter === 'cyclical' && s.isCore) return false;
+    const v14B = getV14Bucket(s.ticker);
+    if (currentSbStyleFilter === 'core' && !s.isCore && v14B !== 'A') return false;
+    if (currentSbStyleFilter === 'hold' && v14B !== 'B1' && v14B !== 'B2') return false;
+    if (currentSbStyleFilter === 'b1' && v14B !== 'B1') return false;
+    if (currentSbStyleFilter === 'b2' && v14B !== 'B2') return false;
+    if (currentSbStyleFilter === 'exit' && v14B !== 'C') return false;
+    if (currentSbStyleFilter === 'cyclical' && (s.isCore || v14B === 'A')) return false;
     if (currentSbStyleFilter === 'laggards' && !s.isLaggard) return false;
     if (currentSbStyleFilter === 'accelerating' && !s.isAccelerating) return false;
     if (currentSbFactorFilter && currentSbFactorFilter !== 'all') {
