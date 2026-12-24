@@ -6590,8 +6590,13 @@ function isStockCoreCompounder(ticker, fund = null, garpScore = null) {
   return false;
 }
 
-// Exact mapping from Portfolio_GARP_Audit_Dashboard_v14.html (133 holdings)
-// Bucket B = Hold, bifurcated into B1 (Potential Compounder) & B2 (Cyclical / Tactical)
+const V14_BUCKET_LABELS = {
+  A: 'Bucket A: Compounders',
+  B1: 'Bucket B: Hold - Potential Compounders',
+  B2: 'Bucket B: Hold - Cyclical',
+  C: 'Bucket C: Exit'
+};
+
 const V14_BUCKET_MAP = {
   AARTIPHARM: 'B1', ACUTAAS: 'A', ADFFOODS: 'B2', AEQUS: 'B2', AEROFLEX: 'B1',
   AETHER: 'B1', AIAENG: 'A', APLAPOLLO: 'A', APOLLO: 'B2', ARROWGREEN: 'B2',
@@ -6626,15 +6631,21 @@ function getV14Bucket(ticker) {
   const cleanT = getCleanTicker(ticker || '').toUpperCase();
   return V14_BUCKET_MAP[cleanT] || null;
 }
+
+function getV14BucketLabel(ticker) {
+  const b = getV14Bucket(ticker);
+  return b ? V14_BUCKET_LABELS[b] : null;
+}
+
 function getStockStyleBadgeHtml(isCore, ticker = '') {
   const b = ticker ? getV14Bucket(ticker) : null;
-  if (b === 'A')  return `<span class="sb-style-badge sb-badge-core">👑 Core Compounder</span>`;
-  if (b === 'B1') return `<span class="sb-style-badge" style="background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);">🌱 Hold · Potential</span>`;
-  if (b === 'B2') return `<span class="sb-style-badge sb-badge-cyclical">⚡ Hold · Cyclical</span>`;
-  if (b === 'C')  return `<span class="sb-style-badge" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);">✂️ Exit</span>`;
+  if (b === 'A')  return `<span class="sb-style-badge sb-badge-core">Bucket A: Compounders</span>`;
+  if (b === 'B1') return `<span class="sb-style-badge" style="background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);">Bucket B: Hold - Potential Compounders</span>`;
+  if (b === 'B2') return `<span class="sb-style-badge sb-badge-cyclical">Bucket B: Hold - Cyclical</span>`;
+  if (b === 'C')  return `<span class="sb-style-badge" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.35);">Bucket C: Exit</span>`;
   return isCore
-    ? `<span class="sb-style-badge sb-badge-core">👑 Core Compounder</span>`
-    : `<span class="sb-style-badge sb-badge-cyclical">⚡ Cyclical Stock</span>`;
+    ? `<span class="sb-style-badge sb-badge-core">Bucket A: Compounders</span>`
+    : `<span class="sb-style-badge sb-badge-cyclical">Bucket B: Hold - Cyclical</span>`;
 }
 
 let currentParentSection = 'equity';
@@ -6925,6 +6936,20 @@ function ensureSupabaseStyleTabs() {
   const existingTabs = Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]'));
   const tabBar = existingTabs.length > 0 ? existingTabs[0].parentNode : null;
   const accelTab = tabBar ? tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]') : null;
+  const ensureBucketTab = (id, styleVal, text, afterEl) => {
+    if (!tabBar || document.getElementById(id)) return afterEl;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = id; b.setAttribute('data-sb-style', styleVal);
+    b.className = 'sb-style-tab' + (currentSbStyleFilter === styleVal ? ' active' : '');
+    b.textContent = text;
+    if (afterEl && afterEl.parentNode) afterEl.parentNode.insertBefore(b, afterEl.nextSibling);
+    else tabBar.appendChild(b);
+    return b;
+  };
+  let _t = ensureBucketTab('sb-bucket-a-btn', 'bucket-a', 'Bucket A: Compounders', accelTab);
+  _t = ensureBucketTab('sb-bucket-b1-btn', 'bucket-b1', 'Bucket B: Hold - Potential Compounders', _t);
+  _t = ensureBucketTab('sb-bucket-b2-btn', 'bucket-b2', 'Bucket B: Hold - Cyclical', _t);
+  ensureBucketTab('sb-bucket-c-btn', 'bucket-c', 'Bucket C: Exit', _t);
   const templateClass = accelTab
     ? accelTab.className.replace(/\bactive\b/g, '').trim()
     : 'sb-style-tab';
@@ -7445,11 +7470,11 @@ function renderSupabaseLabView(selectedTicker) {
 
   const allSnaps = rawAllSnaps.filter(s => {
     const v14B = getV14Bucket(s.ticker);
-    if (currentSbStyleFilter === 'core' && !s.isCore && v14B !== 'A') return false;
+    if ((currentSbStyleFilter === 'core' || currentSbStyleFilter === 'bucket-a') && v14B !== 'A') return false;
     if (currentSbStyleFilter === 'hold' && v14B !== 'B1' && v14B !== 'B2') return false;
-    if (currentSbStyleFilter === 'b1' && v14B !== 'B1') return false;
-    if (currentSbStyleFilter === 'b2' && v14B !== 'B2') return false;
-    if (currentSbStyleFilter === 'exit' && v14B !== 'C') return false;
+    if ((currentSbStyleFilter === 'b1' || currentSbStyleFilter === 'bucket-b1') && v14B !== 'B1') return false;
+    if ((currentSbStyleFilter === 'b2' || currentSbStyleFilter === 'bucket-b2') && v14B !== 'B2') return false;
+    if ((currentSbStyleFilter === 'exit' || currentSbStyleFilter === 'bucket-c') && v14B !== 'C') return false;
     if (currentSbStyleFilter === 'cyclical' && (s.isCore || v14B === 'A')) return false;
     if (currentSbStyleFilter === 'laggards' && !s.isLaggard) return false;
     if (currentSbStyleFilter === 'accelerating' && !s.isAccelerating) return false;
@@ -7555,7 +7580,7 @@ function renderSupabaseLabView(selectedTicker) {
                 <span style="font-size:10.5px; color:var(--ink-soft); display:block;">${escapeHtml(act.detail)}</span>
               </div>`;
             })()}</td>
-            <td>${getStockStyleBadgeHtml(s.isCore)}</td>
+            <td>${getStockStyleBadgeHtml(s.isCore, s.ticker)}</td>
           </tr>
         `;
         }).join('')
