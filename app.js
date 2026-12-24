@@ -1362,59 +1362,32 @@ function renderPortfolioAnalytics() {
       calcGroup(otherList, "OtherSectors", `Cyclical / Other (${otherList.length})`, "#94A3B8")
     ].filter(s => s.val > 0 || s.count > 0);
 
-  } else if (currentAnalyticsMode === 'quality') {
-    const qualityMap = {
-      "HighQuality":     { name: "High Quality (≥80)",    val: 0, inv: 0, count: 0, color: "#059669", items: [] },
-      "SolidQuality":    { name: "Solid Quality (65–79)", val: 0, inv: 0, count: 0, color: "#0F766E", items: [] },
-      "ModerateQuality": { name: "Moderate (50–64)",      val: 0, inv: 0, count: 0, color: "#D97706", items: [] },
-      "LowQuality":      { name: "Weak / Review (<50)",   val: 0, inv: 0, count: 0, color: "#E11D48", items: [] },
-      "Unrated":         { name: "Not Audited",           val: 0, inv: 0, count: 0, color: "#64748B", items: [] }
+  } else if (currentAnalyticsMode === 'tier') {
+    const tierMap = {
+      "Compounders": { name: "Compounders", val: 0, inv: 0, count: 0, color: TIER_COLORS["Compounders"], items: [] },
+      "Top30":       { name: "Accumulate",  val: 0, inv: 0, count: 0, color: TIER_COLORS["Top30"], items: [] },
+      "Top31-50":    { name: "Hold",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Top31-50"], items: [] },
+      "Top51-75":    { name: "Trim",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Top51-75"], items: [] },
+      "Watch":       { name: "Exit",        val: 0, inv: 0, count: 0, color: TIER_COLORS["Watch"], items: [] },
     };
 
     enriched.forEach(item => {
-      const cleanT = getCleanTicker(item.ticker).toUpperCase();
-      const scObj = savedScores[item.ticker] || savedScores[cleanT] || null;
-      const garp = (scObj && scObj.score != null && !Number.isNaN(Number(scObj.score))) ? Number(scObj.score) : null;
-      let fund = null;
-      try {
-        const rawF = localStorage.getItem(`ml_fund_${cleanT}`) || localStorage.getItem(`ml_fund_${item.ticker}`);
-        if (rawF) fund = JSON.parse(rawF).fundamentals;
-      } catch (e) {}
-
-      const rocePct = fund && fund.roce != null ? Number(fund.roce) * 100
-        : (fund && fund.return_on_equity != null ? Number(fund.return_on_equity) * 100 : null);
-      const cfo = fund && fund.cfo_to_ebitda != null ? Number(fund.cfo_to_ebitda) : null;
-      const isCore = CORE_COMPOUNDERS_SET.has(cleanT) || CORE_COMPOUNDERS_SET.has(item.ticker);
-
-      let qKey = "Unrated";
-      if (garp != null) {
-        if (garp >= 80 || (isCore && garp >= 75 && (cfo == null || cfo >= 0.65))) qKey = "HighQuality";
-        else if (garp >= 65) qKey = "SolidQuality";
-        else if (garp >= 50) qKey = "ModerateQuality";
-        else qKey = "LowQuality";
-      } else if (rocePct != null) {
-        if (rocePct >= 20 && (cfo == null || cfo >= 0.65)) qKey = "HighQuality";
-        else if (rocePct >= 15) qKey = "SolidQuality";
-        else if (rocePct >= 10) qKey = "ModerateQuality";
-        else qKey = "LowQuality";
-      }
-
+      const t = tierMap[item.tier] ? item.tier : 'Watch';
       const weightVal = totalCurrentVal > 0 ? (item.currentVal || item.invested) : item.invested;
-      qualityMap[qKey].val += weightVal;
-      qualityMap[qKey].inv += item.invested;
-      qualityMap[qKey].count += 1;
-      qualityMap[qKey].items.push(item);
+      tierMap[t].val += weightVal;
+      tierMap[t].inv += item.invested;
+      tierMap[t].count += 1;
+      tierMap[t].items.push(item);
     });
 
-    slices = Object.keys(qualityMap).map(k => {
-      const q = qualityMap[k];
-      const pnl = q.val - q.inv;
-      const pnlPct = q.inv > 0 ? (pnl / q.inv) * 100 : 0;
+    slices = Object.keys(tierMap).map(k => {
+      const pnl = tierMap[k].val - tierMap[k].inv;
+      const pnlPct = tierMap[k].inv > 0 ? (pnl / tierMap[k].inv) * 100 : 0;
       const pnlContribution = totalPnL !== 0 ? (pnl / totalPnL) * 100 : 0;
       return {
-        key: k, name: q.name, val: q.val, inv: q.inv,
-        pnl, pnlPct, pnlContribution, count: q.count,
-        pct: (q.val / denominator) * 100, color: q.color, items: q.items
+        key: k, name: tierMap[k].name, val: tierMap[k].val, inv: tierMap[k].inv,
+        pnl, pnlPct, pnlContribution, count: tierMap[k].count,
+        pct: (tierMap[k].val / denominator) * 100, color: tierMap[k].color, items: tierMap[k].items
       };
     }).filter(s => s.val > 0 || s.count > 0);
 
@@ -1816,7 +1789,7 @@ function renderPortfolioAnalytics() {
       <div class="analytics-toggle-group">
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'mcap' ? 'active' : ''}" id="btn-chart-mcap">Market Cap</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'hightailwind' ? 'active' : ''}" id="btn-chart-hightailwind">High Tailwind</button>
-        <button class="chart-toggle-btn ${currentAnalyticsMode === 'quality' ? 'active' : ''}" id="btn-chart-quality">By Quality</button>
+        <button class="chart-toggle-btn ${currentAnalyticsMode === 'tier' ? 'active' : ''}" id="btn-chart-tier">By Tier</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'buckets' ? 'active' : ''}" id="btn-chart-buckets">By Buckets</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'sector' ? 'active' : ''}" id="btn-chart-sector">By Sector</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top50' ? 'active' : ''}" id="btn-chart-top50">Top 50</button>
@@ -1882,7 +1855,7 @@ function renderPortfolioAnalytics() {
     });
   };
   bindMode('btn-chart-hightailwind', 'hightailwind');
-  bindMode('btn-chart-quality', 'quality');
+  bindMode('btn-chart-tier', 'tier');
   bindMode('btn-chart-buckets', 'buckets');
   bindMode('btn-chart-sector', 'sector');
   bindMode('btn-chart-top50', 'top50');
