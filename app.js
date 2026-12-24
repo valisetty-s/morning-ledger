@@ -1418,6 +1418,35 @@ function renderPortfolioAnalytics() {
       };
     }).filter(s => s.val > 0 || s.count > 0);
 
+  } else if (currentAnalyticsMode === 'buckets') {
+    const bucketMap = {
+      A:        { name: "Bucket A: Compounders",                 val: 0, inv: 0, count: 0, color: "#059669", items: [] },
+      B1:       { name: "Bucket B: Hold - Potential Compounders", val: 0, inv: 0, count: 0, color: "#10B981", items: [] },
+      B2:       { name: "Bucket B: Hold - Cyclical",              val: 0, inv: 0, count: 0, color: "#D97706", items: [] },
+      C:        { name: "Bucket C: Exit",                         val: 0, inv: 0, count: 0, color: "#E11D48", items: [] },
+      Unmapped: { name: "Not in v14 Report",                val: 0, inv: 0, count: 0, color: "#64748B", items: [] }
+    };
+
+    enriched.forEach(item => {
+      const bKey = getV14Bucket(item.ticker) || "Unmapped";
+      const weightVal = totalCurrentVal > 0 ? (item.currentVal || item.invested) : item.invested;
+      bucketMap[bKey].val += weightVal;
+      bucketMap[bKey].inv += item.invested;
+      bucketMap[bKey].count += 1;
+      bucketMap[bKey].items.push(item);
+    });
+
+    slices = Object.keys(bucketMap).map(k => {
+      const b = bucketMap[k];
+      const pnl = b.val - b.inv;
+      const pnlPct = b.inv > 0 ? (pnl / b.inv) * 100 : 0;
+      const pnlContribution = totalPnL !== 0 ? (pnl / totalPnL) * 100 : 0;
+      return {
+        key: k, name: b.name, val: b.val, inv: b.inv,
+        pnl, pnlPct, pnlContribution, count: b.count,
+        pct: (b.val / denominator) * 100, color: b.color, items: b.items
+      };
+    }).filter(s => s.val > 0 || s.count > 0);
   } else if (currentAnalyticsMode === 'sector') {
     const secMap = {};
     enriched.forEach(item => {
@@ -1788,6 +1817,7 @@ function renderPortfolioAnalytics() {
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'mcap' ? 'active' : ''}" id="btn-chart-mcap">Market Cap</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'hightailwind' ? 'active' : ''}" id="btn-chart-hightailwind">High Tailwind</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'quality' ? 'active' : ''}" id="btn-chart-quality">By Quality</button>
+        <button class="chart-toggle-btn ${currentAnalyticsMode === 'buckets' ? 'active' : ''}" id="btn-chart-buckets">By Buckets</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'sector' ? 'active' : ''}" id="btn-chart-sector">By Sector</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top50' ? 'active' : ''}" id="btn-chart-top50">Top 50</button>
         <button class="chart-toggle-btn ${currentAnalyticsMode === 'top20gainers' ? 'active' : ''}" id="btn-chart-top20gainers">Top 20 Gainers</button>
@@ -1853,6 +1883,7 @@ function renderPortfolioAnalytics() {
   };
   bindMode('btn-chart-hightailwind', 'hightailwind');
   bindMode('btn-chart-quality', 'quality');
+  bindMode('btn-chart-buckets', 'buckets');
   bindMode('btn-chart-sector', 'sector');
   bindMode('btn-chart-top50', 'top50');
   bindMode('btn-chart-top20gainers', 'top20gainers');
@@ -6936,20 +6967,6 @@ function ensureSupabaseStyleTabs() {
   const existingTabs = Array.from(document.querySelectorAll('.sb-style-tab[data-sb-style]'));
   const tabBar = existingTabs.length > 0 ? existingTabs[0].parentNode : null;
   const accelTab = tabBar ? tabBar.querySelector('.sb-style-tab[data-sb-style="accelerating"]') : null;
-  const ensureBucketTab = (id, styleVal, text, afterEl) => {
-    if (!tabBar || document.getElementById(id)) return afterEl;
-    const b = document.createElement('button');
-    b.type = 'button'; b.id = id; b.setAttribute('data-sb-style', styleVal);
-    b.className = 'sb-style-tab' + (currentSbStyleFilter === styleVal ? ' active' : '');
-    b.textContent = text;
-    if (afterEl && afterEl.parentNode) afterEl.parentNode.insertBefore(b, afterEl.nextSibling);
-    else tabBar.appendChild(b);
-    return b;
-  };
-  let _t = ensureBucketTab('sb-bucket-a-btn', 'bucket-a', 'Bucket A: Compounders', accelTab);
-  _t = ensureBucketTab('sb-bucket-b1-btn', 'bucket-b1', 'Bucket B: Hold - Potential Compounders', _t);
-  _t = ensureBucketTab('sb-bucket-b2-btn', 'bucket-b2', 'Bucket B: Hold - Cyclical', _t);
-  ensureBucketTab('sb-bucket-c-btn', 'bucket-c', 'Bucket C: Exit', _t);
   const templateClass = accelTab
     ? accelTab.className.replace(/\bactive\b/g, '').trim()
     : 'sb-style-tab';
