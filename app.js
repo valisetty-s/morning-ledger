@@ -2782,7 +2782,7 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
   const userName = (data.user && data.user.user_name) || 'your account';
   const mfCountNote = Array.isArray(data.mf_holdings) ? ` & ${data.mf_holdings.length} MF schemes` : '';
   showKiteStatus(
-    `✓ Imported ${holdings.length} holdings${mfCountNote} from ${userName} account`,
+    `✓  ${holdings.length} holdings${mfCountNote} - ${userName}`,
     'success'
   );
 
