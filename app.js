@@ -8345,3 +8345,18 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
     if (overlapBody) overlapBody.innerHTML = `<div class="quiet" style="color:var(--rose);">Error computing overlap: ${escapeHtml(String(err))}</div>`;
   }
 }
+
+// Delegated fallback for "Stock Overlap Matrix" button clicks
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('#tab-btn-mf-overlap, [data-mf-tab="overlap"], .mf-overlap-btn');
+  if (!btn) return;
+  if (typeof switchMfChildTab === 'function') {
+    switchMfChildTab('overlap');
+  }
+  if (typeof loadAndRenderMutualFundsView === 'function') {
+    const ovBody = document.getElementById('mf-overlap-body');
+    if (!ovBody || !ovBody.textContent.trim() || ovBody.textContent.includes('No overlapping stocks')) {
+      loadAndRenderMutualFundsView(false);
+    }
+  }
+});
