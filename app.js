@@ -8011,7 +8011,19 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           stocks: preparedStocks,
-          mf_holdings: mfList
+          mf_holdings: mfList,
+          mf_values: (() => {
+            const map = {};
+            (mfList || []).forEach(h => {
+              const nm = (h.fund || h.tradingsymbol || '').trim();
+              const q = Number(h.quantity ?? h.units ?? 0) || 0;
+              const avg = Number(h.average_price ?? h.avg_price ?? 0) || 0;
+              const nav = Number(h.last_price ?? h.nav ?? avg) || 0;
+              const val = Number(h.current_value ?? h.market_value ?? h.invested_amount ?? h.invested ?? (q * nav)) || 0;
+              if (nm && val > 0) map[nm] = val;
+            });
+            return map;
+          })()
         })
       });
       const overlapData = await overlapResp.json().catch(() => ({}));
