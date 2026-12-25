@@ -6798,6 +6798,13 @@ function switchMfChildTab(childTab) {
 
   if (holdingsView) holdingsView.style.display = currentMfChildTab === 'holdings' ? 'block' : 'none';
   if (overlapView) overlapView.style.display = currentMfChildTab === 'overlap' ? 'block' : 'none';
+
+  if (currentMfChildTab === 'overlap') {
+    const ovBody = document.getElementById('mf-overlap-body');
+    if (ovBody && (!ovBody.innerHTML.trim() || ovBody.innerHTML.includes('Evaluating overlap'))) {
+      loadAndRenderMutualFundsView(false);
+    }
+  }
 }
 
 function setActiveWorkspaceTab(tabName) {
@@ -8089,6 +8096,16 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         overlappingStocks = overlapData.total_overlapping_stocks || [];
         totalDirectVal = overlapData.total_direct_value || 0;
         totalIndirectVal = overlapData.total_indirect_value || 0;
+        window._lastMfOverlapMeta = {
+          active_funds_evaluated: overlapData.active_funds_evaluated || 0,
+          supabase_schemes_loaded: overlapData.supabase_schemes_loaded || 0,
+          stocks_sent: preparedStocks.length
+        };
+      } else {
+        window._lastMfOverlapMeta = {
+          error: overlapData.error || `HTTP ${overlapResp.status}`,
+          stocks_sent: preparedStocks.length
+        };
       }
     }
 
@@ -8276,7 +8293,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
               </tr>
             </thead>
             <tbody>
-              ${overlapRowsHtml.length ? overlapRowsHtml : `<tr><td colspan="6" style="text-align:center; padding:16px;">No overlapping stocks found between your direct equity holdings and loaded mutual fund schemes.</td></tr>`}
+              ${overlapRowsHtml.length ? overlapRowsHtml : `<tr><td colspan="6" style="text-align:center; padding:16px;">No overlapping stocks found. Debug: ${escapeHtml(JSON.stringify(window._lastMfOverlapMeta || { stocks_sent: preparedStocks.length, mf_count: mfList.length }))}</td></tr>`}
             </tbody>
           </table>
         </div>
