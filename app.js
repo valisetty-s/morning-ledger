@@ -7973,16 +7973,68 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
   let kiteAuthError = null;
   const activeProf = getActiveProfile();
 
+  let manualSchemesFromSupabase = [];
+  let manualHoldingsFromSupabase = [];
+  let manualSectorsFromSupabase = [];
+
   try {
-    if (!cachedMfHoldingsData || forceReload) {
-      const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}&dedicated=1`);
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && data.status === 'success' && Array.isArray(data.data)) {
-        cachedMfHoldingsData = data.data;
-        setSavedUserMfHoldings(data.data);
-      } else {
-        kiteAuthError = data.error || data.message || `Kite MF API returned HTTP ${resp.status}`;
+    // 1. Fetch saved manual MF allocations from Supabase FIRST (no Kite session required)
+    if (!cachedMfHoldingsData || forceReload || !window._cachedManualMfSchemes) {
+      try {
+        const sbResp = await fetch(`${backendUrl}/api/mf/manual-allocations`);
+        const sbData = await sbResp.json().catch(() => ({}));
+        if (sbResp.ok && sbData.status === 'success') {
+          manualSchemesFromSupabase = Array.isArray(sbData.schemes) ? sbData.schemes : [];
+          manualSectorsFromSupabase = Array.isArray(sbData.sectors) ? sbData.sectors : [];
+          manualHoldingsFromSupabase = Array.isArray(sbData.holdings) ? sbData.holdings : [];
+          window._cachedManualMfSchemes = manualSchemesFromSupabase;
+          window._cachedManualMfSectors = manualSectorsFromSupabase;
+          window._cachedManualMfHoldings = manualHoldingsFromSupabase;
+        }
+      } catch (sbErr) {
+        console.debug('Supabase manual-allocations fetch skipped:', sbErr);
       }
+    } else {
+      manualSchemesFromSupabase = window._cachedManualMfSchemes || [];
+      manualSectorsFromSupabase = window._cachedManualMfSectors || [];
+      manualHoldingsFromSupabase = window._cachedManualMfHoldings || [];
+    }
+
+    // 2. Also attempt Kite MF holdings if a dedicated session exists; fall back gracefully to Supabase
+    if (!cachedMfHoldingsData || forceReload) {
+      try {
+        const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}&dedicated=1`);
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.status === 'success' && Array.isArray(data.data) && data.data.length > 0) {
+          cachedMfHoldingsData = data.data;
+          setSavedUserMfHoldings(data.data);
+        } else if (manualSchemesFromSupabase.length === 0) {
+          kiteAuthError = data.error || data.message || `Kite MF API returned HTTP ${resp.status}`;
+        }
+      } catch (kErr) {
+        if (manualSchemesFromSupabase.length === 0) {
+          kiteAuthError = String(kErr);
+        }
+      }
+    }
+
+    // 3. If Kite MF list is empty, hydrate the Fund Holdings cards from Supabase mf_schemes
+    if ((!cachedMfHoldingsData || cachedMfHoldingsData.length === 0) && manualSchemesFromSupabase.length > 0) {
+      cachedMfHoldingsData = manualSchemesFromSupabase.map(sch => ({
+        fund: sch.fund_name || sch.isin || 'Manual Fund',
+        tradingsymbol: sch.isin || '',
+        isin: sch.isin || '',
+        source: 'supabase_manual',
+        as_of_date: sch.as_of_date || '',
+        sector_count: sch.sector_count || 0,
+        holding_count: sch.holding_count || 0,
+        quantity: 0,
+        average_price: 0,
+        last_price: 0,
+        current_value: 0,
+        invested: 0,
+        pnl: 0
+      }));
     }
 
     const mfList = Array.isArray(cachedMfHoldingsData) ? cachedMfHoldingsData : [];
