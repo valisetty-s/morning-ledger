@@ -8005,7 +8005,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
     let totalDirectVal = 0;
     let totalIndirectVal = 0;
 
-    if (mfList.length > 0) {
+    if (true) {
       const overlapResp = await fetch(`${backendUrl}/api/mf/overlap`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
