@@ -2932,71 +2932,74 @@
 </div>
 
 <div class="settings-overlay" id="settings-overlay">
-  <div class="settings-panel">
+  <div class="settings-panel" style="padding:16px 18px; max-width:560px;">
     <button class="close-x" id="settings-close">✕</button>
-    <h2>Settings</h2>
-    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px;">
+    <h2 style="margin-bottom:10px; font-size:18px;">Settings</h2>
+    <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); gap:8px; align-items:end; margin-top:6px;">
       <div>
-        <label class="field-label" style="margin-top:0">Active Profile</label>
-        <select id="profile-select" class="field-input" style="padding:8px 10px;">
+        <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Active Profile</label>
+        <select id="profile-select" class="field-input" style="padding:5px 7px; font-size:12px; height:32px;">
           <option value="self">Satish (Self)</option>
           <option value="wife">She (Spouse)</option>
           <option value="custom">Other Profile</option>
         </select>
       </div>
       <div>
-        <label class="field-label" style="margin-top:0">Broker</label>
-        <select id="broker-select" class="field-input" style="padding:8px 10px;">
+        <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Broker</label>
+        <select id="broker-select" class="field-input" style="padding:5px 7px; font-size:12px; height:32px;">
           <option value="kite">Zerodha Kite</option>
           <option value="groww">Groww</option>
         </select>
       </div>
+      <div>
+        <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Your stock list</label>
+        <div class="csv-upload-row" style="margin:0; gap:4px; align-items:center;">
+          <button class="btn-upload" id="csv-upload-btn" style="padding:5px 8px; font-size:11px; height:32px; width:100%; justify-content:center; white-space:nowrap;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload XLSX / CSV
+          </button>
+          <input type="file" id="csv-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" style="display:none">
+        </div>
+      </div>
     </div>
-    <div id="custom-profile-name-wrap" style="display:none; margin-top:8px;">
-      <label class="field-label" style="margin-top:4px">Custom Profile Label</label>
-      <input type="text" id="custom-profile-label-input" class="field-input" placeholder="e.g. Family / HUF">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; gap:8px;">
+      <span class="csv-hint" style="margin:0; font-size:10px;">Excel columns: ticker, company name, tier, qty, price</span>
+      <span class="csv-filename" id="csv-filename" style="font-size:10.5px;"></span>
     </div>
-    <label class="field-label">Your stock list</label>
-    <div class="csv-upload-row">
-      <button class="btn-upload" id="csv-upload-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Upload XLSX / XLS / CSV
-      </button>
-      <input type="file" id="csv-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" style="display:none">
-      <span class="csv-filename" id="csv-filename"></span>
+    <div id="custom-profile-name-wrap" style="display:none; margin-top:6px;">
+      <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Custom Profile Label</label>
+      <input type="text" id="custom-profile-label-input" class="field-input" placeholder="e.g. Family / HUF" style="padding:5px 8px; font-size:12px; height:32px;">
     </div>
-    <div class="csv-hint">Excel columns: ticker, company name, tier, qty, price</div>
 
-    <label class="field-label" style="margin-top:18px">Or edit as text (one per line)</label>
-    <textarea class="field-textarea" id="stocklist-input" placeholder="VBL,Varun Beverages,Top30
+    <label class="field-label" style="margin:10px 0 3px; font-size:10.5px;">Or edit as text (one per line)</label>
+    <textarea class="field-textarea" id="stocklist-input" style="min-height:80px; height:90px; padding:6px 8px; font-size:11.5px;" placeholder="VBL,Varun Beverages,Top30
 SHRIRAMFIN,Shriram Finance,Top30
 AARTIIND,Aarti Industries,Top31-50"></textarea>
 
-    <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border)">
-      <div class="field-label" style="margin-top:0">Your backend (required for news + Kite login)</div>
-      <div class="hint" style="margin-bottom:12px">
-       See <code>kite_backend/README.md</code> for setup
+    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border)">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:4px;">
+        <label class="field-label" style="margin:0; font-size:10.5px;">Your backend URL (news + Kite login)</label>
+        <span class="hint" style="font-size:10px; margin:0;">See <code>kite_backend/README.md</code></span>
       </div>
-      <label class="field-label">Your backend URL</label>
-      <input type="text" id="kite-backend-url-input" class="field-input" default="https://kite-portfolio.onrender.com" placeholder="e.g. https://your-app.onrender.com" autocomplete="on" style="margin-bottom:10px">
+      <input type="text" id="kite-backend-url-input" class="field-input" default="https://kite-portfolio.onrender.com" placeholder="e.g. https://your-app.onrender.com" autocomplete="on" style="padding:5px 8px; font-size:12px; height:32px; margin-bottom:8px;">
     </div>
 
-    <label class="field-label">Kite Connect API Key</label>
-    <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
-      <select id="api-key-preset-select" class="ctrl-select" style="max-width:100%; flex:1 1 220px; padding:8px 10px; font-size:12.5px;">
+    <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Kite Connect API Key</label>
+    <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:8px; align-items:center; margin-bottom:8px;">
+      <select id="api-key-preset-select" class="ctrl-select" style="width:100%; max-width:100%; padding:5px 7px; font-size:12px; height:32px;">
         <option value="custom">Custom / Manual Entry</option>
         <option value="av7jcofmfblpij52">Default Kite Key (av7jcofmfblpij52)</option>
       </select>
+      <input type="text" id="kite-api-key-input" class="field-input" placeholder="e.g. abcdefghijklmnop" autocomplete="on" style="padding:5px 8px; font-size:12px; height:32px; margin:0;" default="av7jcofmfblpij52">
     </div>
-    <input type="text" id="kite-api-key-input" class="field-input" placeholder="e.g. abcdefghijklmnop" autocomplete="on" style="margin-bottom:10px" default="av7jcofmfblpij52">
-    <button class="btn-upload" id="kite-import-btn" style="width:100%;justify-content:center;gap:8px">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+    <button class="btn-upload" id="kite-import-btn" style="width:100%; justify-content:center; gap:8px; padding:7px 10px; font-size:12px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
       <span id="broker-import-label">Log in to Kite &amp; import holdings</span>
     </button>
     <div id="kite-status" class="kite-status" style="display:none"></div>
-    <div class="btn-row">
-      <button class="btn btn-secondary" id="settings-cancel">Cancel</button>
-      <button class="btn btn-primary" id="settings-save">Save</button>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-secondary" id="settings-cancel" style="padding:6px 14px; font-size:12px;">Cancel</button>
+      <button class="btn btn-primary" id="settings-save" style="padding:6px 14px; font-size:12px;">Save</button>
     </div>
   </div>
 </div>
