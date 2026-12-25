@@ -7978,8 +7978,30 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
   let manualSectorsFromSupabase = [];
 
   try {
-    // 1. Fetch saved manual MF allocations from Supabase FIRST (no Kite session required)
-    if (!cachedMfHoldingsData || forceReload || !window._cachedManualMfSchemes) {
+    // 1. Try Kite MF holdings FIRST for live Demat units/NAV/P&L
+    let kiteSuccess = false;
+    let kiteErrMsg = null;
+
+    if (!cachedMfHoldingsData || forceReload) {
+      try {
+        const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}&dedicated=1`);
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.status === 'success' && Array.isArray(data.data) && data.data.length > 0) {
+          cachedMfHoldingsData = data.data;
+          setSavedUserMfHoldings(data.data);
+          kiteSuccess = true;
+        } else {
+          kiteErrMsg = data.error || data.message || `Kite MF API returned HTTP ${resp.status}`;
+        }
+      } catch (kErr) {
+        kiteErrMsg = String(kErr);
+      }
+    } else if (Array.isArray(cachedMfHoldingsData) && cachedMfHoldingsData.length > 0) {
+      kiteSuccess = true;
+    }
+
+    // 2. Fallback to Supabase manual allocations when Kite returns no response, empty data, or an error
+    if (!kiteSuccess || forceReload || !window._cachedManualMfSchemes) {
       try {
         const sbResp = await fetch(`${backendUrl}/api/mf/manual-allocations`);
         const sbData = await sbResp.json().catch(() => ({}));
@@ -7992,7 +8014,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
           window._cachedManualMfHoldings = manualHoldingsFromSupabase;
         }
       } catch (sbErr) {
-        console.debug('Supabase manual-allocations fetch skipped:', sbErr);
+        console.debug('Supabase manual-allocations fallback skipped:', sbErr);
       }
     } else {
       manualSchemesFromSupabase = window._cachedManualMfSchemes || [];
@@ -8000,26 +8022,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
       manualHoldingsFromSupabase = window._cachedManualMfHoldings || [];
     }
 
-    // 2. Also attempt Kite MF holdings if a dedicated session exists; fall back gracefully to Supabase
-    if (!cachedMfHoldingsData || forceReload) {
-      try {
-        const resp = await fetch(`${backendUrl}/api/kite/mf-holdings?profile=${encodeURIComponent(activeProf)}&dedicated=1`);
-        const data = await resp.json().catch(() => ({}));
-        if (resp.ok && data.status === 'success' && Array.isArray(data.data) && data.data.length > 0) {
-          cachedMfHoldingsData = data.data;
-          setSavedUserMfHoldings(data.data);
-        } else if (manualSchemesFromSupabase.length === 0) {
-          kiteAuthError = data.error || data.message || `Kite MF API returned HTTP ${resp.status}`;
-        }
-      } catch (kErr) {
-        if (manualSchemesFromSupabase.length === 0) {
-          kiteAuthError = String(kErr);
-        }
-      }
-    }
-
-    // 3. If Kite MF list is empty, hydrate the Fund Holdings cards from Supabase mf_schemes
-    if ((!cachedMfHoldingsData || cachedMfHoldingsData.length === 0) && manualSchemesFromSupabase.length > 0) {
+    // 3. Hydrate cards from Supabase if Kite failed/empty; only show Kite error if both failed
+    if (!kiteSuccess && manualSchemesFromSupabase.length > 0) {
       cachedMfHoldingsData = manualSchemesFromSupabase.map(sch => ({
         fund: sch.fund_name || sch.isin || 'Manual Fund',
         tradingsymbol: sch.isin || '',
@@ -8035,6 +8039,8 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         invested: 0,
         pnl: 0
       }));
+    } else if (!kiteSuccess && kiteErrMsg) {
+      kiteAuthError = kiteErrMsg;
     }
 
     const mfList = Array.isArray(cachedMfHoldingsData) ? cachedMfHoldingsData : [];
