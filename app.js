@@ -899,6 +899,86 @@ function init() {
   }
   ensureSupabaseStyleTabs();
 
+  const mfPasteOpenBtn = document.getElementById('mf-paste-open-btn');
+  const mfPasteModal = document.getElementById('mf-paste-modal');
+  const mfPasteCloseBtn = document.getElementById('mf-paste-close-btn');
+  const mfPasteCancelBtn = document.getElementById('mf-paste-cancel-btn');
+  const mfPasteSaveBtn = document.getElementById('mf-paste-save-btn');
+  const mfPasteDate = document.getElementById('mf-paste-date');
+  if (mfPasteDate && !mfPasteDate.value) {
+    mfPasteDate.value = new Date().toISOString().slice(0, 10);
+  }
+  const closeMfPasteModal = () => {
+    if (mfPasteModal) mfPasteModal.style.display = 'none';
+  };
+  if (mfPasteOpenBtn && mfPasteModal) {
+    mfPasteOpenBtn.addEventListener('click', () => {
+      const statusEl = document.getElementById('mf-paste-status');
+      if (statusEl) { statusEl.style.display = 'none'; statusEl.textContent = ''; }
+      mfPasteModal.style.display = 'flex';
+    });
+  }
+  if (mfPasteCloseBtn) mfPasteCloseBtn.addEventListener('click', closeMfPasteModal);
+  if (mfPasteCancelBtn) mfPasteCancelBtn.addEventListener('click', closeMfPasteModal);
+  if (mfPasteSaveBtn) {
+    mfPasteSaveBtn.addEventListener('click', async () => {
+      const backendUrl = getBackendUrl();
+      const statusEl = document.getElementById('mf-paste-status');
+      const showPasteStatus = (msg, ok) => {
+        if (!statusEl) return;
+        statusEl.style.display = 'block';
+        statusEl.style.color = ok ? 'var(--emerald)' : 'var(--rose)';
+        statusEl.textContent = msg;
+      };
+      if (!backendUrl) {
+        showPasteStatus('Set Backend URL in Settings first.', false);
+        return;
+      }
+      const rawText = (document.getElementById('mf-paste-raw-text')?.value || '').trim();
+      const fundName = (document.getElementById('mf-paste-fund-name')?.value || '').trim();
+      const isin = (document.getElementById('mf-paste-isin')?.value || '').trim();
+      const asOfDate = (document.getElementById('mf-paste-date')?.value || '').trim();
+      if (!rawText) {
+        showPasteStatus('Paste sector and company allocation lines first.', false);
+        return;
+      }
+      mfPasteSaveBtn.disabled = true;
+      const origTxt = mfPasteSaveBtn.textContent;
+      mfPasteSaveBtn.textContent = '⏳ Saving…';
+      try {
+        const resp = await fetch(`${backendUrl}/api/mf/manual-import`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fund_name: fundName,
+            isin: isin,
+            as_of_date: asOfDate,
+            raw_text: rawText
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.status === 'success') {
+          showPasteStatus(
+            `✓ Saved ${data.fund_name}: ${data.parsed_sectors} sectors, ${data.parsed_holdings} holdings (${data.mapped_equity_tickers} tickers in mf_constituents).`,
+            true
+          );
+          setTimeout(() => {
+            closeMfPasteModal();
+            loadAndRenderMutualFundsView(true);
+          }, 800);
+        } else {
+          showPasteStatus(`Error: ${data.error || 'Could not save allocations.'}`, false);
+        }
+      } catch (err) {
+        showPasteStatus(`Network error: ${String(err)}`, false);
+      } finally {
+        mfPasteSaveBtn.disabled = false;
+        mfPasteSaveBtn.textContent = origTxt;
+      }
+    });
+  }
+
+
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2782,7 +2862,7 @@ async function completeKiteLogin(requestToken, apiKey, backendUrl) {
   const userName = (data.user && data.user.user_name) || 'your account';
   const mfCountNote = Array.isArray(data.mf_holdings) ? ` & ${data.mf_holdings.length} MF schemes` : '';
   showKiteStatus(
-    `✓  ${holdings.length} holdings${mfCountNote} - ${userName}`,
+    `✓  ${holdings.length} holdings ${mfCountNote} - ${userName}`,
     'success'
   );
 

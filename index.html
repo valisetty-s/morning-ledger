@@ -2800,6 +2800,7 @@
       </div>
       <div>
         <button type="button" id="mf-sync-btn" class="sb-refresh-btn">↻ Sync Kite MF Holdings</button>
+        <button type="button" id="mf-paste-open-btn" style="background:var(--surface-soft); color:var(--teal); border:1px solid var(--border-strong); font-weight:700; padding:6px 12px; border-radius:8px; cursor:pointer; margin-right:6px;">📋 Paste MF Allocations</button>
         <button type="button" class="action-btn" id="mf-kite-login-btn" style="background:var(--teal); color:#fff; border:none; font-weight:700; padding:6px 12px; border-radius:8px; cursor:pointer;">🔐 MF Kite Login</button>
       </div>
     </div>
@@ -2808,6 +2809,37 @@
     <div id="mf-holdings-container">
       <div id="mf-holdings-body">
         <div class="quiet">Loading Demat mutual fund schemes…</div>
+      </div>
+    </div>
+
+        <!-- Manual Paste MF Allocations Modal -->
+    <div id="mf-paste-modal" style="display:none; position:fixed; inset:0; background:rgba(11,22,21,0.72); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center; padding:14px;">
+      <div style="background:var(--surface); border:1px solid var(--border-strong); border-radius:16px; width:100%; max-width:640px; max-height:88vh; overflow-y:auto; padding:18px; box-shadow:var(--shadow-hover);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:15px; color:var(--ink);">📋 Paste MF Allocations (Sector &amp; Stock Wise)</strong>
+          <button type="button" id="mf-paste-close-btn" style="background:none; border:none; color:var(--ink-soft); font-size:15px; font-weight:800; cursor:pointer;">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; margin-bottom:10px;">
+          <div>
+            <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">Fund Name</label>
+            <input type="text" id="mf-paste-fund-name" class="field-input" placeholder="e.g. DSP India T.I.G.E.R. Fund" style="padding:6px 8px; font-size:12px;">
+          </div>
+          <div>
+            <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">ISIN / Code (Optional)</label>
+            <input type="text" id="mf-paste-isin" class="field-input" placeholder="e.g. INF740K01..." style="padding:6px 8px; font-size:12px;">
+          </div>
+          <div>
+            <label class="field-label" style="margin:0 0 3px; font-size:10.5px;">As Of Date</label>
+            <input type="date" id="mf-paste-date" class="field-input" style="padding:6px 8px; font-size:12px;">
+          </div>
+        </div>
+        <label class="field-label" style="margin:0 0 4px; font-size:10.5px;">Paste Sector Allocation &amp; Company Allocation</label>
+        <textarea id="mf-paste-raw-text" class="field-textarea" style="min-height:220px; font-size:11.5px; font-family:'SF Mono',monospace;" placeholder="DSP India T.I.G.E.R. Fund&#10;&#10;Sector&#9;Allocation&#10;Industrials&#9;14.16%&#10;&#10;Company&#9;Allocation&#10;Reliance Industries Limited&#9;7.17%"></textarea>
+        <div id="mf-paste-status" style="margin-top:8px; font-size:12px; display:none;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+          <button type="button" id="mf-paste-cancel-btn" class="btn btn-secondary" style="padding:8px 14px; font-size:12px; flex:none;">Cancel</button>
+          <button type="button" id="mf-paste-save-btn" class="btn btn-primary" style="padding:8px 16px; font-size:12px; flex:none;">💾 Save to Supabase</button>
+        </div>
       </div>
     </div>
 
