@@ -8075,6 +8075,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          profile: activeProf,
           stocks: preparedStocks,
           mf_holdings: mfList,
           mf_values: (() => {
