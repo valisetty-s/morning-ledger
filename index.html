@@ -2682,8 +2682,10 @@
   }
 
 </style>
+<link rel="stylesheet" href="ui-v2.css">
 </head>
 <body>
+<div id="ui-classic" data-ui-view="classic">
 
 <header class="top-header">
   <div class="header-inner">
@@ -3141,7 +3143,15 @@ AARTIIND,Aarti Industries,Top31-50"></textarea>
   </div>
 </div>
 
+</div>
+
+<div id="ui-v2" data-ui-view="v2" hidden></div>
+
 <script src="supabase_client.js"></script>
 <script src="app.js"></script>
+<script>
+  window.API_BASE = window.API_BASE || "https://kite-portfolio.onrender.com";
+</script>
+<script src="ui-v2.js"></script>
 </body>
 </html>
