@@ -154,26 +154,50 @@
       if (Array.isArray(arr)) arr.forEach(pushItem);
     }
 
-    // Fallback: scan localStorage for Morning Ledger cached entries/quotes/garp
+    // Fallback: read actual Morning Ledger scoped localStorage keys used by app.js
     if (!items.length) {
       try {
-        const gRaw = localStorage.getItem("ml_garp_scores") || localStorage.getItem("garp_scores");
-        const qRaw = localStorage.getItem("ml_quotes_cache") || localStorage.getItem("quotes_cache");
-        const nRaw = localStorage.getItem("ml_news_cache") || localStorage.getItem("news_cache");
-        const lRaw = localStorage.getItem("ml_stock_list") || localStorage.getItem("stocklist");
-        const garpMap = gRaw ? JSON.parse(gRaw) : {};
-        const quoteMap = qRaw ? JSON.parse(qRaw) : {};
-        const newsMap = nRaw ? JSON.parse(nRaw) : {};
+        const prof = localStorage.getItem("ml_active_profile") || "self";
+        const readScopedJson = (baseKey) => {
+          const raw = localStorage.getItem(`${baseKey}_${prof}`) || (prof === "self" ? localStorage.getItem(baseKey) : null);
+          if (!raw) return null;
+          try { return JSON.parse(raw); } catch { return null; }
+        };
 
-        if (typeof lRaw === "string" && lRaw.trim()) {
-          lRaw.split(/\r?\n/).forEach((line) => {
-            const parts = line.split(",");
-            const t = (parts[0] || "").trim().toUpperCase();
-            if (!t) return;
-            const c = (parts[1] || t).trim();
-            const q = quoteMap[t] || {};
-            const g = garpMap[t] || {};
-            const arts = Array.isArray(newsMap[t]) ? newsMap[t] : (newsMap[t]?.articles || []);
+        const garpMap = readScopedJson("ml_garp_scores") || {};
+        const newsCache = readScopedJson("ml_news_cache");
+        const cachedResults = Array.isArray(newsCache?.results) ? newsCache.results : [];
+        const resByTicker = new Map();
+        cachedResults.forEach((r) => {
+          const sym = String(r?.ticker || "").trim().toUpperCase();
+          if (sym && !resByTicker.has(sym)) resByTicker.set(sym, r);
+        });
+
+        let stocksList = readScopedJson("ml_stocks");
+        if (!Array.isArray(stocksList) || !stocksList.length) {
+          if (Array.isArray(window.DEFAULT_STOCKS) && prof === "self") {
+            stocksList = window.DEFAULT_STOCKS;
+          } else {
+            stocksList = Array.from(resByTicker.values()).map((r) => [r.ticker, r.company || r.ticker]);
+          }
+        }
+
+        const readFund = (sym) => {
+          const rawF = localStorage.getItem(`ml_fund_${sym}`);
+          if (!rawF) return {};
+          try { return JSON.parse(rawF)?.fundamentals || {}; } catch { return {}; }
+        };
+
+        if (Array.isArray(stocksList) && stocksList.length) {
+          stocksList.forEach((row) => {
+            if (!Array.isArray(row) || !row[0]) return;
+            const t = String(row[0]).trim().toUpperCase();
+            const c = String(row[1] || t).trim();
+            const r = resByTicker.get(t) || {};
+            const q = r.quote || {};
+            const g = garpMap[t] || garpMap[row[0]] || {};
+            const f = readFund(t);
+            const arts = Array.isArray(r.articles) ? r.articles : [];
             pushItem({
               ticker: t,
               company: c,
@@ -181,6 +205,10 @@
               change_pct: q.change_pct,
               dma_200: q.dma_200,
               garp_score: typeof g === "number" ? g : g.score,
+              peg_ratio: f.pegRatio ?? f.peg_ratio,
+              pat_growth_yoy: f.earnings_growth ?? f.earningsGrowth,
+              revenue_growth_yoy: f.revenue_growth ?? f.revenueGrowth,
+              cfo_to_ebitda: f.cfo_to_ebitda,
               articles: arts,
             });
           });
