@@ -9,11 +9,11 @@
  */
 (function () {
   const UI_STORAGE_KEY = "morning_ledger_ui_version";
-  const DEFAULT_API_BASE = (window.API_BASE || window.BACKEND_URL || "https://morning-ledger-api.onrender.com").replace(/\/+$/, "");
+  const DEFAULT_API_BASE = (window.API_BASE || window.BACKEND_URL || "https://kite-portfolio.onrender.com").replace(/\/+$/, "");
 
   const state = {
     version: "classic",
-    activeTab: "stocks",
+    activeTab: "brief",
     insightsOpen: window.innerWidth >= 1024,
     symbol: "MTARTECH",
     company: "MTAR Technologies",
@@ -23,6 +23,11 @@
     briefing: null,
     overlap: null,
     globalCues: null,
+    portfolioItems: [],
+    briefFilter: "all", // all | movers-up | movers-down | neg-news | low-garp
+    briefSort: "garp-desc", // garp-desc | chg-desc | chg-asc | alpha
+    briefSearch: "",
+    lastSyncLabel: "",
   };
 
   function getPreferredUiVersion() {
@@ -49,6 +54,14 @@
     if (goodCheck(Number(val))) return "mp-strong";
     if (badCheck(Number(val))) return "mp-weak";
     return "mp-neutral";
+  }
+
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   function ensureToggleButton() {
@@ -84,6 +97,108 @@
     return document.getElementById("ui-classic");
   }
 
+  /**
+   * Best-effort read of any portfolio/quote/news/GARP data already hydrated
+   * by the Classic UI (app.js / localStorage) so Daily Brief shows full data.
+   */
+  function hydrateFromClassicState() {
+    const items = [];
+    const seen = new Set();
+
+    const pushItem = (raw) => {
+      if (!raw || typeof raw !== "object") return;
+      const ticker = String(raw.ticker || raw.symbol || raw.tradingsymbol || "").trim().toUpperCase();
+      if (!ticker || seen.has(ticker)) return;
+      seen.add(ticker);
+      const company = String(raw.company || raw.company_name || raw.name || ticker).trim();
+      const ltp = raw.last_price ?? raw.ltp ?? raw.price ?? raw.quote?.last_price ?? null;
+      const chg = raw.change_pct ?? raw.day_change_pct ?? raw.quote?.change_pct ?? null;
+      const garp = raw.garp_score ?? raw.garpScore ?? raw.garp?.score ?? null;
+      const peg = raw.peg_ratio ?? raw.peg ?? raw.fundamentals?.peg_ratio ?? null;
+      const pat = raw.pat_growth_yoy ?? raw.earnings_growth ?? raw.fundamentals?.earnings_growth ?? null;
+      const rev = raw.revenue_growth_yoy ?? raw.revenue_growth ?? raw.fundamentals?.revenue_growth ?? null;
+      const cfo = raw.cfo_to_ebitda ?? raw.fundamentals?.cfo_to_ebitda ?? null;
+      const dma200 = raw.dma_200 ?? raw.quote?.dma_200 ?? null;
+      const articles = Array.isArray(raw.articles) ? raw.articles : (Array.isArray(raw.news) ? raw.news : []);
+      const sentiment = String(raw.sentiment || raw.tone || (articles[0]?.sentiment) || "neutral").toLowerCase();
+      const signal = raw.action_signal || raw.signal || "";
+
+      items.push({
+        ticker,
+        company,
+        ltp: ltp !== null && ltp !== "" ? Number(ltp) : null,
+        chg: chg !== null && chg !== "" ? Number(chg) : null,
+        garp: garp !== null && garp !== "" ? Number(garp) : null,
+        peg: peg !== null && peg !== "" ? Number(peg) : null,
+        pat: pat !== null && pat !== "" ? Number(pat) : null,
+        rev: rev !== null && rev !== "" ? Number(rev) : null,
+        cfo: cfo !== null && cfo !== "" ? Number(cfo) : null,
+        dma200: dma200 !== null && dma200 !== "" ? Number(dma200) : null,
+        sentiment,
+        signal,
+        headline: raw.headline || articles[0]?.title || "",
+        headlineUrl: raw.url || articles[0]?.url || "",
+        articleCount: articles.length,
+      });
+    };
+
+    // Check common globals exposed by app.js if present
+    const candidates = [
+      window.STATE?.holdings,
+      window.STATE?.entries,
+      window.holdings,
+      window.portfolioData,
+      window.ledgerEntries,
+    ];
+    for (const arr of candidates) {
+      if (Array.isArray(arr)) arr.forEach(pushItem);
+    }
+
+    // Fallback: scan localStorage for Morning Ledger cached entries/quotes/garp
+    if (!items.length) {
+      try {
+        const gRaw = localStorage.getItem("ml_garp_scores") || localStorage.getItem("garp_scores");
+        const qRaw = localStorage.getItem("ml_quotes_cache") || localStorage.getItem("quotes_cache");
+        const nRaw = localStorage.getItem("ml_news_cache") || localStorage.getItem("news_cache");
+        const lRaw = localStorage.getItem("ml_stock_list") || localStorage.getItem("stocklist");
+        const garpMap = gRaw ? JSON.parse(gRaw) : {};
+        const quoteMap = qRaw ? JSON.parse(qRaw) : {};
+        const newsMap = nRaw ? JSON.parse(nRaw) : {};
+
+        if (typeof lRaw === "string" && lRaw.trim()) {
+          lRaw.split(/\r?\n/).forEach((line) => {
+            const parts = line.split(",");
+            const t = (parts[0] || "").trim().toUpperCase();
+            if (!t) return;
+            const c = (parts[1] || t).trim();
+            const q = quoteMap[t] || {};
+            const g = garpMap[t] || {};
+            const arts = Array.isArray(newsMap[t]) ? newsMap[t] : (newsMap[t]?.articles || []);
+            pushItem({
+              ticker: t,
+              company: c,
+              last_price: q.last_price,
+              change_pct: q.change_pct,
+              dma_200: q.dma_200,
+              garp_score: typeof g === "number" ? g : g.score,
+              articles: arts,
+            });
+          });
+        }
+      } catch (_) { /* ignore parse errors */ }
+    }
+
+    if (items.length) {
+      state.portfolioItems = items;
+    }
+
+    // Also pull MC market-open strip if Classic rendered it
+    const mcEl = document.getElementById("mc-market-open-summary");
+    if (mcEl && mcEl.textContent && mcEl.textContent.trim() && !state.mcSummary) {
+      state.mcSummary = mcEl.textContent.trim();
+    }
+  }
+
   function applyUiVersion(version, { persist = true } = {}) {
     state.version = version === "v2" ? "v2" : "classic";
     const isV2 = state.version === "v2";
@@ -100,6 +215,7 @@
 
     if (persist) localStorage.setItem(UI_STORAGE_KEY, state.version);
     if (isV2) {
+      hydrateFromClassicState();
       renderShell();
       if (!state.fundamentals && !state.quote) {
         loadStock(state.symbol, state.company);
@@ -119,6 +235,7 @@
     try {
       const data = await apiGet("/api/market/global-cues");
       state.globalCues = data.cues || null;
+      state.lastSyncLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       if (state.version === "v2") renderShell();
     } catch (_) { /* keep UI responsive */ }
   }
@@ -146,6 +263,7 @@
     if (nRes.status === "fulfilled") {
       state.news = nRes.value.articles || [];
     }
+    state.lastSyncLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     renderShell();
   }
 
@@ -184,22 +302,200 @@
       <div class="mp-gauge-card">
         <div class="mp-ring" style="--ring-pct:${pct};--ring-color:${color};width:56px;height:56px;">
           <div class="mp-ring-inner" style="width:44px;height:44px;">
-            <strong style="font-size:12px;">${displayText}</strong>
+            <strong style="font-size:12px;">${escHtml(displayText)}</strong>
           </div>
         </div>
-        <div class="mp-gauge-label">${label}</div>
+        <div class="mp-gauge-label">${escHtml(label)}</div>
       </div>
     `;
   }
 
+  function renderDailyBriefTab() {
+    const c = state.globalCues || {};
+    const items = state.portfolioItems || [];
+
+    // Movers & radar counts
+    const withChg = items.filter((i) => typeof i.chg === "number" && !Number.isNaN(i.chg));
+    const ups = withChg.filter((i) => i.chg > 0).length;
+    const downs = withChg.filter((i) => i.chg < 0).length;
+    const flats = withChg.length - ups - downs;
+    const sortedGain = [...withChg].sort((a, b) => b.chg - a.chg);
+    const sortedLoss = [...withChg].sort((a, b) => a.chg - b.chg);
+    const topGainer = sortedGain[0];
+    const topLoser = sortedLoss[0];
+
+    const negItems = items.filter((i) => i.sentiment === "negative" || /sell|trim|exit|downgrade|miss|fraud|pledge/i.test(i.headline));
+    const buyItems = items.filter((i) => (i.garp != null && i.garp >= 75) || /buy|order|win|upgrade|beat|expand/i.test(i.headline));
+    const lowGarpItems = items.filter((i) => i.garp != null && i.garp < 65);
+    const below200Items = items.filter((i) => i.ltp != null && i.dma200 != null && i.ltp < i.dma200);
+
+    // Filter + sort holdings feed
+    let filtered = items.slice();
+    const q = state.briefSearch.trim().toUpperCase();
+    if (q) {
+      filtered = filtered.filter((i) => i.ticker.includes(q) || i.company.toUpperCase().includes(q) || i.headline.toUpperCase().includes(q));
+    }
+    if (state.briefFilter === "movers-up") filtered = filtered.filter((i) => (i.chg ?? 0) > 0);
+    if (state.briefFilter === "movers-down") filtered = filtered.filter((i) => (i.chg ?? 0) < 0);
+    if (state.briefFilter === "neg-news") filtered = filtered.filter((i) => negItems.includes(i));
+    if (state.briefFilter === "low-garp") filtered = filtered.filter((i) => i.garp != null && i.garp < 65);
+
+    if (state.briefSort === "garp-desc") filtered.sort((a, b) => (b.garp ?? -1) - (a.garp ?? -1));
+    else if (state.briefSort === "chg-desc") filtered.sort((a, b) => (b.chg ?? -999) - (a.chg ?? -999));
+    else if (state.briefSort === "chg-asc") filtered.sort((a, b) => (a.chg ?? 999) - (b.chg ?? 999));
+    else filtered.sort((a, b) => a.ticker.localeCompare(b.ticker));
+
+    const headlinesHtml = Array.isArray(c.global_headlines) && c.global_headlines.length
+      ? `<ul style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px;">${c.global_headlines.map((h) => `<li>${escHtml(h)}</li>`).join("")}</ul>`
+      : "";
+
+    const radarHtml = items.length ? `
+      <div class="mp-card">
+        <h3 class="mp-card-title">
+          <span>Action Radar &amp; Market Breadth</span>
+          <span style="font-size:11px;color:var(--mp-muted);font-weight:500;">${items.length} stocks synced</span>
+        </h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px;">
+          <div class="mp-tile"><div class="label">Advancers / Decliners</div><div class="value"><span class="mp-strong">▲ ${ups}</span> · <span class="mp-weak">▼ ${downs}</span> <span style="font-size:11px;color:var(--mp-muted);">(${flats} flat)</span></div></div>
+          <div class="mp-tile"><div class="label">Top Gainer</div><div class="value mp-strong">${topGainer ? `${escHtml(topGainer.ticker)} +${topGainer.chg.toFixed(2)}%` : "—"}</div></div>
+          <div class="mp-tile"><div class="label">Top Loser</div><div class="value mp-weak">${topLoser ? `${escHtml(topLoser.ticker)} ${topLoser.chg.toFixed(2)}%` : "—"}</div></div>
+          <div class="mp-tile"><div class="label">Below 200-DMA</div><div class="value mp-neutral">${below200Items.length} stocks</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+          <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28);border-radius:10px;padding:8px 10px;">
+            <div style="font-size:11px;font-weight:700;color:var(--mp-danger);margin-bottom:5px;">🚨 Risk / Negative Watch (${negItems.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${negItems.slice(0, 10).map((i) => `<button type="button" class="mp-icon-btn mp-pick-stock" data-sym="${escHtml(i.ticker)}" data-comp="${escHtml(i.company)}">${escHtml(i.ticker)}</button>`).join("") || `<span style="font-size:11.5px;color:var(--mp-muted);">None flagged</span>`}
+            </div>
+          </div>
+          <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:10px;padding:8px 10px;">
+            <div style="font-size:11px;font-weight:700;color:var(--mp-accent);margin-bottom:5px;">🟢 High-GARP / Tailwinds (${buyItems.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${buyItems.slice(0, 10).map((i) => `<button type="button" class="mp-icon-btn mp-pick-stock" data-sym="${escHtml(i.ticker)}" data-comp="${escHtml(i.company)}">${escHtml(i.ticker)}</button>`).join("") || `<span style="font-size:11.5px;color:var(--mp-muted);">Run GARP Auto-Audit in Classic UI</span>`}
+            </div>
+          </div>
+        </div>
+      </div>
+    ` : `
+      <div class="mp-card">
+        <h3 class="mp-card-title">Portfolio Holdings Feed</h3>
+        <p style="font-size:12.5px;color:var(--mp-muted);margin:0 0 8px;">
+          No cached holdings detected yet. Load your portfolio in <strong>Classic UI</strong> (or call <code>window.MorningLedgerV2.setPortfolio(rows)</code>) to see all 145+ stocks, movers, GARP scores, and news cards here.
+        </p>
+        <button type="button" class="mp-icon-btn" id="mp-retry-classic-sync">↻ Re-read Classic Portfolio Data</button>
+      </div>
+    `;
+
+    const feedHtml = items.length ? `
+      <div class="mp-card">
+        <div class="mp-card-title">
+          <span>Portfolio Ledger Feed (${filtered.length})</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="mp-brief-filter-input" type="text" value="${escHtml(state.briefSearch)}" placeholder="Filter ticker/news..." style="background:var(--mp-bg);border:1px solid var(--mp-border);color:var(--mp-text);border-radius:6px;padding:3px 8px;font-size:11.5px;width:140px;" />
+            <select id="mp-brief-sort-select" style="background:var(--mp-bg);border:1px solid var(--mp-border);color:var(--mp-text);border-radius:6px;padding:3px 6px;font-size:11.5px;">
+              <option value="garp-desc" ${state.briefSort === "garp-desc" ? "selected" : ""}>GARP ↓</option>
+              <option value="chg-desc" ${state.briefSort === "chg-desc" ? "selected" : ""}>% Chg ↓</option>
+              <option value="chg-asc" ${state.briefSort === "chg-asc" ? "selected" : ""}>% Chg ↑</option>
+              <option value="alpha" ${state.briefSort === "alpha" ? "selected" : ""}>A–Z</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          ${[
+            ["all", "All"],
+            ["movers-up", "▲ Gainers"],
+            ["movers-down", "▼ Losers"],
+            ["neg-news", "🚨 Neg News"],
+            ["low-garp", "GARP < 65"],
+          ].map(([k, lbl]) => `<button type="button" class="mp-icon-btn mp-brief-chip" data-bfilter="${k}" style="${state.briefFilter === k ? "border-color:var(--mp-accent);color:var(--mp-accent);" : ""}">${lbl}</button>`).join("")}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:520px;overflow-y:auto;padding-right:2px;">
+          ${filtered.slice(0, 80).map((it) => {
+            const cCls = (it.chg ?? 0) > 0 ? "mp-strong" : (it.chg ?? 0) < 0 ? "mp-weak" : "mp-neutral";
+            const chgTxt = it.chg != null ? `${it.chg > 0 ? "+" : ""}${it.chg.toFixed(2)}%` : "—";
+            const ltpTxt = it.ltp != null ? `₹${it.ltp.toLocaleString("en-IN")}` : "—";
+            return `
+              <div class="mp-tile mp-pick-stock" data-sym="${escHtml(it.ticker)}" data-comp="${escHtml(it.company)}" style="cursor:pointer;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:13px;">${escHtml(it.ticker)}</strong>
+                  <span style="font-size:11px;padding:1px 6px;border-radius:999px;background:var(--mp-surface);border:1px solid var(--mp-border);">GARP ${it.garp != null ? it.garp : "—"}</span>
+                </div>
+                <div style="font-size:11px;color:var(--mp-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.company)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:5px;">
+                  <span style="font-weight:700;font-size:13px;">${ltpTxt}</span>
+                  <span class="${cCls}" style="font-size:12px;font-weight:700;">${chgTxt}</span>
+                </div>
+                ${it.headline ? `<div style="font-size:11px;color:var(--mp-muted);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escHtml(it.headline)}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    ` : "";
+
+    return `
+      <div class="mp-card">
+        <h3 class="mp-card-title">
+          <span>Global Cues &amp; Market Regime</span>
+          <button type="button" class="mp-icon-btn" id="mp-refresh-cues-btn">↻ Refresh Cues</button>
+        </h3>
+        <div style="font-size:13px;line-height:1.6;">
+          <p style="margin:0 0 6px;"><strong>India Impact:</strong> ${escHtml(c.indian_impact || "Loading /api/market/global-cues...")}</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin-top:6px;">
+            <div class="mp-tile"><div class="label">USA</div><div style="font-size:12px;margin-top:3px;">${escHtml(c.usa_market || "—")}</div></div>
+            <div class="mp-tile"><div class="label">Japan</div><div style="font-size:12px;margin-top:3px;">${escHtml(c.japan_market || "—")}</div></div>
+            <div class="mp-tile"><div class="label">China</div><div style="font-size:12px;margin-top:3px;">${escHtml(c.china_market || "—")}</div></div>
+            <div class="mp-tile"><div class="label">Korea</div><div style="font-size:12px;margin-top:3px;">${escHtml(c.korea_market || "—")}</div></div>
+          </div>
+          ${headlinesHtml}
+          ${state.mcSummary ? `<p style="margin:8px 0 0;font-size:11.5px;color:var(--mp-muted);"><strong>Market-Open Note:</strong> ${escHtml(state.mcSummary)}</p>` : ""}
+        </div>
+      </div>
+      ${radarHtml}
+      ${feedHtml}
+    `;
+  }
+
   function renderMainContent() {
+    if (state.activeTab === "brief") {
+      return renderDailyBriefTab();
+    }
+
+    if (state.activeTab === "overlap") {
+      const ov = state.overlap;
+      const rows = Array.isArray(ov?.total_overlapping_stocks) ? ov.total_overlapping_stocks : [];
+      return `
+        <div class="mp-card">
+          <h3 class="mp-card-title">MF Overlap (Connected to /api/mf/overlap)</h3>
+          ${ov ? `
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;">
+              <div class="mp-tile"><div class="label">Overlapping Stocks</div><div class="value">${ov.overlapping_count ?? rows.length}</div></div>
+              <div class="mp-tile"><div class="label">Total Direct Value</div><div class="value">₹${Number(ov.total_direct_value || 0).toLocaleString("en-IN")}</div></div>
+              <div class="mp-tile"><div class="label">Total Indirect Value</div><div class="value">₹${Number(ov.total_indirect_value || 0).toLocaleString("en-IN")}</div></div>
+            </div>
+            <div style="max-height:380px;overflow:auto;font-size:12px;">
+              ${rows.slice(0, 40).map((r) => `
+                <div style="display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--mp-border);">
+                  <span><strong>${escHtml(r.ticker)}</strong> · ${r.funds_count} funds</span>
+                  <span>Direct ₹${Number(r.direct_value || 0).toLocaleString("en-IN")} · Total ₹${Number(r.total_exposure || 0).toLocaleString("en-IN")}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <p style="font-size:13px;color:var(--mp-muted);margin:0;">
+              Switch to <strong>Classic UI</strong> to run your full overlap table with Supabase sync, or wire your existing overlap array into <code>window.MorningLedgerV2.setOverlap(data)</code>.
+            </p>
+          `}
+        </div>
+      `;
+    }
+
     const f = state.fundamentals || {};
     const q = state.quote || {};
     const chg = q.change_pct;
     const chgCls = chg > 0 ? "mp-strong" : chg < 0 ? "mp-weak" : "mp-neutral";
     const headline = state.news[0]?.title || "No recent headlines loaded for this symbol.";
 
-    // Derived GARP / Quality quick score (0-100) for ring display
     let score = 50;
     if (f.roce !== undefined && f.roce !== null) score += f.roce >= 0.18 ? 15 : f.roce >= 0.12 ? 5 : -10;
     if (f.peg_ratio !== undefined && f.peg_ratio !== null) score += f.peg_ratio <= 1.2 ? 15 : f.peg_ratio <= 2 ? 5 : -10;
@@ -208,33 +504,6 @@
     score = Math.max(0, Math.min(100, Math.round(score)));
     const scoreColor = score >= 70 ? "#10b981" : score >= 45 ? "#f59e0b" : "#ef4444";
 
-    if (state.activeTab === "brief") {
-      const c = state.globalCues || {};
-      return `
-        <div class="mp-card">
-          <h3 class="mp-card-title">Global Cues &amp; Market Regime</h3>
-          <div style="font-size:13px;line-height:1.6;">
-            <p><strong>India Impact:</strong> ${c.indian_impact || "Loading /api/market/global-cues..."}</p>
-            <p><strong>USA:</strong> ${c.usa_market || "—"}</p>
-            <p><strong>Japan:</strong> ${c.japan_market || "—"}</p>
-            <p><strong>China:</strong> ${c.china_market || "—"}</p>
-            <p><strong>Korea:</strong> ${c.korea_market || "—"}</p>
-          </div>
-        </div>
-      `;
-    }
-
-    if (state.activeTab === "overlap") {
-      return `
-        <div class="mp-card">
-          <h3 class="mp-card-title">MF Overlap (Connected to /api/mf/overlap)</h3>
-          <p style="font-size:13px;color:var(--mp-muted);margin:0;">
-            Switch to <strong>Classic UI</strong> to run your full overlap table with Supabase sync, or wire your existing overlap array into <code>window.MorningLedgerV2.setOverlap(data)</code>.
-          </p>
-        </div>
-      `;
-    }
-
     const cfoPct = f.cfo_to_ebitda != null ? Math.round(Number(f.cfo_to_ebitda) * 100) : null;
     const pledgePct = f.promoter_pledge_pct != null ? Number(f.promoter_pledge_pct) : null;
     const dmaPct = (q.last_price && q.dma_200) ? Math.min(100, Math.max(0, Math.round((q.last_price / q.dma_200) * 50))) : 0;
@@ -242,14 +511,14 @@
     return `
       <div class="mp-news-bar">
         <span class="mp-news-tag">NEWS</span>
-        <span class="mp-news-text" title="${headline}">${headline}</span>
+        <span class="mp-news-text" title="${escHtml(headline)}">${escHtml(headline)}</span>
       </div>
 
       <div class="mp-card">
         <div class="mp-hero">
           <div class="mp-hero-left">
-            <h2>${state.company}</h2>
-            <div class="mp-hero-sub">${state.symbol} · NSE/BSE · Live Terminal View</div>
+            <h2>${escHtml(state.company)}</h2>
+            <div class="mp-hero-sub">${escHtml(state.symbol)} · NSE/BSE · Live Terminal View</div>
           </div>
           <div class="mp-hero-right">
             <div class="mp-price">
@@ -309,11 +578,11 @@
             <span class="mp-brand-badge">Pulse Pro</span>
           </div>
           <form class="mp-search" id="mp-search-form">
-            <input id="mp-search-input" type="text" placeholder="Search NSE ticker (e.g., MTARTECH, BEL)" value="${state.symbol}" />
+            <input id="mp-search-input" type="text" placeholder="Search NSE ticker (e.g., MTARTECH, BEL)" value="${escHtml(state.symbol)}" />
             <button type="submit">Go</button>
           </form>
           <div class="mp-top-actions">
-            <span class="mp-pill live">● LIVE</span>
+            <span class="mp-pill live">● LIVE${state.lastSyncLabel ? " · " + escHtml(state.lastSyncLabel) : ""}</span>
             <button type="button" class="mp-icon-btn" id="mp-toggle-insights">${state.insightsOpen ? "Hide AI" : "AI Panel"}</button>
           </div>
         </header>
@@ -335,15 +604,15 @@
           </div>
           <div class="mp-ai-block">
             <h4>Business Summary</h4>
-            <div>${b?.business_summary || "Click Generate to run a 1-minute Thesis-Check via /api/ai/briefing."}</div>
+            <div>${escHtml(b?.business_summary || "Click Generate to run a 1-minute Thesis-Check via /api/ai/briefing.")}</div>
           </div>
           <div class="mp-ai-block">
-            <h4>What Changed (${b?.news_materiality || "—"})</h4>
-            <div>${b?.what_changed || "—"}</div>
+            <h4>What Changed (${escHtml(b?.news_materiality || "—")})</h4>
+            <div>${escHtml(b?.what_changed || "—")}</div>
           </div>
           <div class="mp-ai-block">
             <h4>Key Watchpoint</h4>
-            <div>${b?.key_watchpoint || "—"}</div>
+            <div>${escHtml(b?.key_watchpoint || "—")}</div>
           </div>
         </aside>
 
@@ -359,7 +628,10 @@
     v2El.querySelector("#mp-search-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const val = v2El.querySelector("#mp-search-input")?.value;
-      if (val) loadStock(val, val);
+      if (val) {
+        state.activeTab = "stocks";
+        loadStock(val, val);
+      }
     });
     v2El.querySelector("#mp-toggle-insights")?.addEventListener("click", () => {
       state.insightsOpen = !state.insightsOpen;
@@ -370,18 +642,70 @@
       renderShell();
     });
     v2El.querySelector("#mp-gen-ai-btn")?.addEventListener("click", generateBriefing);
+    v2El.querySelector("#mp-refresh-cues-btn")?.addEventListener("click", loadGlobalCues);
+    v2El.querySelector("#mp-retry-classic-sync")?.addEventListener("click", () => {
+      hydrateFromClassicState();
+      renderShell();
+    });
     v2El.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeTab = btn.getAttribute("data-tab");
         renderShell();
       });
     });
+    v2El.querySelectorAll(".mp-pick-stock").forEach((el) => {
+      el.addEventListener("click", () => {
+        const sym = el.getAttribute("data-sym");
+        const comp = el.getAttribute("data-comp") || sym;
+        if (sym) {
+          state.activeTab = "stocks";
+          loadStock(sym, comp);
+        }
+      });
+    });
+    v2El.querySelectorAll(".mp-brief-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.briefFilter = btn.getAttribute("data-bfilter") || "all";
+        renderShell();
+      });
+    });
+    v2El.querySelector("#mp-brief-sort-select")?.addEventListener("change", (e) => {
+      state.briefSort = e.target.value;
+      renderShell();
+    });
+    v2El.querySelector("#mp-brief-filter-input")?.addEventListener("input", (e) => {
+      state.briefSearch = e.target.value;
+      renderShell();
+    });
   }
 
   window.MorningLedgerV2 = {
     applyUiVersion,
     loadStock,
-    setOverlap: (data) => { state.overlap = data; if (state.version === "v2") renderShell(); },
+    setPortfolio: (rows) => {
+      hydrateFromClassicState();
+      if (Array.isArray(rows) && rows.length) {
+        state.portfolioItems = rows.map((r) => ({
+          ticker: String(r.ticker || r.symbol || "").toUpperCase(),
+          company: String(r.company || r.company_name || r.ticker || ""),
+          ltp: r.last_price ?? r.ltp ?? null,
+          chg: r.change_pct ?? null,
+          garp: r.garp_score ?? r.garp ?? null,
+          peg: r.peg_ratio ?? null,
+          pat: r.pat_growth_yoy ?? null,
+          rev: r.revenue_growth_yoy ?? null,
+          cfo: r.cfo_to_ebitda ?? null,
+          dma200: r.dma_200 ?? null,
+          sentiment: String(r.sentiment || "neutral").toLowerCase(),
+          headline: r.headline || r.articles?.[0]?.title || "",
+        }));
+      }
+      if (state.version === "v2") renderShell();
+    },
+    setOverlap: (data) => {
+      state.overlap = data;
+      if (state.version === "v2") renderShell();
+    },
   };
 
   document.addEventListener("DOMContentLoaded", () => {

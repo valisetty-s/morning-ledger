@@ -4808,6 +4808,32 @@ function renderContent() {
   document.querySelectorAll('.chip[data-sort-chip]').forEach(c => c.classList.toggle('active', c.dataset.sortChip === currentSort));
   const sortedFiltered = applySorting(filtered, currentSort);
   contentEl.innerHTML = `<div class="section">${sortedFiltered.map(renderEntry).join('')}</div>`;
+
+  if (window.MorningLedgerV2 && typeof window.MorningLedgerV2.setPortfolio === 'function') {
+    const _v2Scores = JSON.parse(localStorage.getItem('ml_garp_scores') || '{}');
+    const _v2Rows = (newsData && Array.isArray(newsData.results) ? newsData.results : []).map(r => {
+      const cleanT = getCleanTicker(r.ticker);
+      const scObj = _v2Scores[r.ticker] || _v2Scores[cleanT] || {};
+      const f = getCachedFundamentals(cleanT) || {};
+      const q = r.quote || {};
+      return {
+        ticker: cleanT,
+        company: r.company || cleanT,
+        last_price: q.last_price ?? null,
+        change_pct: q.change_pct ?? null,
+        dma_200: q.dma_200 ?? null,
+        garp_score: scObj.score ?? null,
+        peg_ratio: f.pegRatio ?? f.peg_ratio ?? null,
+        pat_growth_yoy: f.earnings_growth ?? f.earningsGrowth ?? null,
+        revenue_growth_yoy: f.revenue_growth ?? f.revenueGrowth ?? null,
+        cfo_to_ebitda: f.cfo_to_ebitda ?? null,
+        sentiment: (Array.isArray(r.articles) && r.articles.length > 0 ? classifyStockOverallSentiment(r.articles) : 'neutral') || 'neutral',
+        headline: (Array.isArray(r.articles) && r.articles[0] && r.articles[0].title) || '',
+        articles: Array.isArray(r.articles) ? r.articles : []
+      };
+    });
+    window.MorningLedgerV2.setPortfolio(_v2Rows);
+  }
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       document.querySelectorAll('.garp-arc-fill[data-target-dash]').forEach((p, idx) => {
@@ -8097,6 +8123,7 @@ async function loadAndRenderMutualFundsView(forceReload = false) {
         overlappingStocks = overlapData.total_overlapping_stocks || [];
         totalDirectVal = overlapData.total_direct_value || 0;
         totalIndirectVal = overlapData.total_indirect_value || 0;
+        window.MorningLedgerV2?.setOverlap(overlapData);
         window._lastMfOverlapMeta = {
           active_funds_evaluated: overlapData.active_funds_evaluated || 0,
           supabase_schemes_loaded: overlapData.supabase_schemes_loaded || 0,
