@@ -5225,7 +5225,8 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     'garp-g6': "8",
     'garp-g7': "5",
     'garp-g8': "10",
-    'garp-g9': "6"
+    'garp-g9': "6",
+    'garp-pat': "0"
   };
   let isSub12 = false;
   let isSuper18 = false;
@@ -5389,7 +5390,33 @@ function computeAutoGarpForStock(ticker, fundamentals) {
     isSuper18 = (primaryGrowth >= 0.18);
   }
 
-  // Exact sum of all 9 gates (Max 100 pts)
+  // 10. Gate 10: Latest Quarter PAT Decline Penalty (0 / -5 / -10 / -15 pts)
+  let latestPatYoY = null;
+  if (typeof sbAnalyticsCache !== 'undefined' && sbAnalyticsCache && Array.isArray(sbAnalyticsCache.quarters)) {
+    const qList = sbAnalyticsCache.quarters
+      .filter(q => getCleanTicker(q.ticker || '').toUpperCase() === cleanT && q.pat_growth_yoy != null)
+      .sort((a, b) => String(a.quarter_period || '').localeCompare(String(b.quarter_period || '')));
+    if (qList.length > 0) {
+      latestPatYoY = Number(qList[qList.length - 1].pat_growth_yoy);
+    }
+  }
+  if (latestPatYoY === null && fundamentals) {
+    const eg = fundamentals.earningsGrowth != null ? Number(fundamentals.earningsGrowth)
+      : (fundamentals.earnings_growth != null ? Number(fundamentals.earnings_growth) : null);
+    if (eg !== null && Number.isFinite(eg)) {
+      latestPatYoY = Math.abs(eg) <= 2 ? eg * 100 : eg;
+    }
+  }
+  let gPat = 0;
+  if (latestPatYoY !== null && Number.isFinite(latestPatYoY) && latestPatYoY < 0) {
+    const decline = Math.abs(latestPatYoY);
+    if (decline > 25) gPat = -15;
+    else if (decline >= 10) gPat = -10;
+    else gPat = -5;
+  }
+  inputs['garp-pat'] = String(gPat);
+
+  // Exact sum of all 9 gates + Latest Qtr PAT penalty (Max 100 pts)
   let score = 0;
   for (let k in inputs) {
     score += parseInt(inputs[k], 10) || 0;
@@ -5988,7 +6015,8 @@ function buildInputsFromDbSnapshot(ticker, dbSnap, targetScore) {
     'garp-g6': g6,
     'garp-g7': g7,
     'garp-g8': g8,
-    'garp-g9': g9
+    'garp-g9': g9,
+    'garp-pat': '0'
   };
 }
 
