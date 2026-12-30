@@ -410,6 +410,7 @@ const KITE_BACKEND_URL_KEY = 'ml_kite_backend_url';
 
 let currentFilter = 'all';
 let currentGarpFilter = 'all';
+let currentBucketFilter = 'all';
 let currentSentiment = 'all';
 let currentSort = 'garp-desc'; 
 let currentTrend = 'all';
@@ -596,6 +597,15 @@ function init() {
     });
   });
 
+  document.querySelectorAll('.chip[data-bucket-filter]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip[data-bucket-filter]').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentBucketFilter = chip.dataset.bucketFilter || 'all';
+      renderContent();
+    });
+  });
+
   document.querySelectorAll('.chip[data-sort-chip]').forEach(chip => {
     chip.addEventListener('click', () => {
       const nextSort = chip.dataset.sortChip || 'garp-desc';
@@ -734,6 +744,7 @@ function init() {
       currentTrend = 'all';
       currentTodayCategory = null;
       currentGarpFilter = 'all';
+      currentBucketFilter = 'all';
       currentListQuery = '';
 
       const fSel = $('#filter-select');
@@ -747,6 +758,9 @@ function init() {
 
       document.querySelectorAll('.chip[data-garp-filter]').forEach(c => {
         c.classList.toggle('active', c.dataset.garpFilter === 'all');
+      });
+      document.querySelectorAll('.chip[data-bucket-filter]').forEach(c => {
+        c.classList.toggle('active', c.dataset.bucketFilter === 'all');
       });
       document.querySelectorAll('.chip[data-trend]').forEach(c => {
         c.classList.toggle('active', c.dataset.trend === 'all');
@@ -4733,6 +4747,13 @@ function renderContent() {
     }
   }
 
+  if (currentBucketFilter !== 'all') {
+    filtered = filtered.filter(s => {
+      const bKey = getV14Bucket(s.ticker);
+      return bKey === currentBucketFilter;
+    });
+  }
+
   if (currentListQuery) {
     const qLower = currentListQuery.toLowerCase();
     filtered = filtered.filter(s => {
@@ -4743,7 +4764,7 @@ function renderContent() {
     });
   }
 
-  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || currentGarpFilter !== 'all' || Boolean(currentListQuery) || Boolean(currentTodayCategory);
+  const isFiltered = currentFilter !== 'all' || currentSentiment !== 'all' || currentTrend !== 'all' || currentGarpFilter !== 'all' || currentBucketFilter !== 'all' || Boolean(currentListQuery) || Boolean(currentTodayCategory);
   const resetBtnEl = document.getElementById('reset-filters-btn');
   if (resetBtnEl) resetBtnEl.style.display = 'inline-flex';
 
@@ -4772,6 +4793,7 @@ function renderContent() {
         currentTodayCategory === 'today-buy' ? "Today's Buy" : (currentTodayCategory === 'today-sell' ? "Today's Sell" : null),
         currentGarpFilter === 'gt70' ? 'GARP > 70' : (currentGarpFilter === 'lt70' ? 'GARP < 70' : (currentGarpFilter === 'weak-cash' ? '⚠️ Weak Cash' : (currentGarpFilter === 'missing-fundamentals' ? 'Missing Fundamentals' : null))),
         (currentSort === 'peg-asc' || currentSort === 'peg-desc') ? `Sort: ${currentSort === 'peg-asc' ? 'PEG ↑' : 'PEG ↓'}` : null,
+        currentBucketFilter !== 'all' ? (({ A: 'Compounders', B1: 'Potential Compounders', B2: 'Trim', C: 'Exit' })[currentBucketFilter] || currentBucketFilter) : null,
         currentListQuery ? `Search: "${currentListQuery}"` : null
       ].filter(Boolean).join(' + ');
 
@@ -6762,7 +6784,7 @@ const V14_BUCKET_MAP = {
   TDPOWERSYS: 'A', TEMPSENS: 'B1', TENNIND: 'B2', THYROCARE: 'A', TIMETECHNO: 'C',
   TIPSMUSIC: 'A', TONBO: 'B1', TRIVENIPT: 'C', UNIMECH: 'B1', UNOMINDA: 'A',
   VENUSPIPES: 'A', VIKRAMTH: 'C', VISHNU: 'B1', WABAG: 'A', WELCORP: 'A',
-  YATHARTH: 'B1', ZENTEC: 'B1', ZYDUSLIFE: 'A', 'GVT&D': 'A', TATAELXSI: 'A', RKFORGE: 'B2'
+  YATHARTH: 'B1', ZENTEC: 'B1', ZYDUSLIFE: 'A'
 };
 
 function getV14Bucket(ticker) {
@@ -6820,6 +6842,7 @@ function switchParentSection(section) {
     document.getElementById('filterCountBar'),
     document.getElementById('holdings-list-filter-bar'),
     document.getElementById('daily-garp-score-filters'),
+    document.getElementById('daily-bucket-filters'),
     document.getElementById('content')
   ];
 
@@ -6885,6 +6908,7 @@ function setActiveWorkspaceTab(tabName) {
     document.getElementById('filterCountBar'),
     document.getElementById('holdings-list-filter-bar'),
     document.getElementById('daily-garp-score-filters'),
+    document.getElementById('daily-bucket-filters'),
     document.getElementById('content')
   ];
 
@@ -6916,7 +6940,7 @@ function setActiveWorkspaceTab(tabName) {
       return;
     }
     el.style.display = (activeTab === 'daily' && currentParentSection === 'equity')
-      ? (el.id === 'daily-garp-score-filters' ? 'flex' : '')
+      ? ((el.id === 'daily-garp-score-filters' || el.id === 'daily-bucket-filters') ? 'flex' : '')
       : 'none';
   });
 

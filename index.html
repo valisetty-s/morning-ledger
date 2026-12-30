@@ -2937,6 +2937,14 @@
     <button type="button" class="chip" data-garp-filter="missing-fundamentals" style="padding:3px 8px; font-size:11px;" title="Show stocks tagged with MISSING_FUNDAMENTALS or missing fundamentals">Missing Fundamentals</button>
   </div>
 
+  <div id="daily-bucket-filters" class="trend-toolbar" data-daily-only="true" style="display:flex; align-items:center; gap:6px; margin:-4px 0 12px; flex-wrap:wrap;">
+    <button type="button" class="chip active" data-bucket-filter="all" style="padding:3px 8px; font-size:11px;">All Buckets</button>
+    <button type="button" class="chip" data-bucket-filter="A" style="padding:3px 8px; font-size:11px;" title="Bucket A: Compounders">Compounders</button>
+    <button type="button" class="chip" data-bucket-filter="B1" style="padding:3px 8px; font-size:11px;" title="Bucket B: Hold - Potential Compounders">Potential Compounders</button>
+    <button type="button" class="chip" data-bucket-filter="B2" style="padding:3px 8px; font-size:11px;" title="Bucket B: Hold - Cyclical / Trim">Trim</button>
+    <button type="button" class="chip" data-bucket-filter="C" style="padding:3px 8px; font-size:11px;" title="Bucket C: Exit">Exit</button>
+  </div>
+
   <div id="content">
     <div class="empty-state">
       <div class="glyph">☀︎</div>
